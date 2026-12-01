@@ -76,6 +76,13 @@ jobs:
         run: |
           git clone --quiet https://github.com/Orvid/Caprica "$env:RUNNER_TEMP/caprica"
           git -C "$env:RUNNER_TEMP/caprica" checkout --quiet e4dee08
+          # Caprica pins 2023-era Boost (b2 build) that predates the runner's Visual Studio;
+          # use current vcpkg ports instead (Boost now builds with CMake).
+          $baseline = git -C "$env:VCPKG_ROOT" rev-parse HEAD
+          @{
+            name = "caprica"; "version-string" = "0.0.1"; "builtin-baseline" = $baseline
+            dependencies = @("boost-container", "boost-filesystem", "boost-program-options", "boost-property-tree", "fmt", "pugixml")
+          } | ConvertTo-Json | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/caprica/vcpkg.json"
           cmake -S "$env:RUNNER_TEMP/caprica" -B "$env:RUNNER_TEMP/caprica/build" -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
           cmake --build "$env:RUNNER_TEMP/caprica/build" --config Release --parallel
