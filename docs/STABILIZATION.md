@@ -52,7 +52,36 @@ Event storms (phase 2 dry run, nothing changed): 14 storm-seconds, 5210 events; 
 
 This turns "phase 2 would help" from a guess into a number for each modlist. It's on with the monitor (`bStormDryRun`).
 
-## Phase 2: Active mitigation (planned; needs phase 1 data)
+## Phase 2, part 1: OnMagicEffectApply coalescing (implemented, opt-in)
+
+**How the event reaches Papyrus.** The engine raises `TESMagicEffectApplyEvent` for every application. One of that event source's sinks is `GameScript::CombatEventHandler`. It looks the target up in its registration map, which holds the scripts that called `RegisterForMagicEffectApplyEvent`, and dispatches `OnMagicEffectApply` to them.
+
+These registrations are **single-shot**: a script gets one event, then must register again. So **only applications on targets with registered scripts reach Papyrus**. The phase 2 dry run counted engine applications, which is an upper bound, not the Papyrus cost.
+
+**What RFF does.** `[Stabilization] sMagicEffectCoalescing = DryRun | Enforce` wraps that one sink. RFF finds `CombatEventHandler` among the event source's sinks by its RTTI type, which has dual-runtime IDs, and swaps in a proxy under the source's lock. No code or vtable is patched. The proxy forwards every event to the original handler, except a **repeat**: the same target, effect and caster within `iCoalesceWindowMs` (default 100 ms) that would reach Papyrus.
+
+| Guarantee | How |
+|---|---|
+| A script never misses the first application | The first event per (target, effect, caster) in each window always passes |
+| Different things are never merged | Distinct targets, effects and casters always pass |
+| Gameplay is unchanged | Only the script event is skipped; the effect itself is applied by the engine as usual, and other sinks (including RFF's own) still see every application |
+| Opt-outs | `sCoalesceExcludeEffects` always delivers the effects listed |
+| Fails safe | If the handler can't be identified, nothing is installed. Any error inside the proxy delivers normally. Memory overflow makes the gate forget, which only makes it more permissive |
+| Measured first | `DryRun` installs the proxy but never suppresses. It reports applications, how many reached Papyrus, and how many repeats it *would* suppress |
+
+The report section looks like this in `GetPapyrusReport` and the logs. The numbers below are an illustrative format example, not measured data:
+
+```
+OnMagicEffectApply coalescing (DryRun, 100 ms window): 2048465 applications, 1210 reached Papyrus (0.1%), 840 repeats in window (69.4% of Papyrus deliveries), 840 would be suppressed
+```
+
+**Recommended path:**
+
+1. Run with `DryRun`.
+2. If "reached Papyrus" is meaningful and the repeats are a large share of it, switch to `Enforce`.
+3. If any mod misbehaves, add its effect to `sCoalesceExcludeEffects`, or go back to `Off`.
+
+## Phase 2: Remaining active mitigation (planned)
 
 Each part will be a separate INI switch, off by default, and tested against Buffout 4, MCM and common script-heavy mods.
 

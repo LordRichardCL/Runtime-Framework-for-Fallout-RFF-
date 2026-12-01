@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "rff/Caches.h"
+#include "rff/CoalescingGate.h"
 #include "rff/Config.h"
 #include "rff/DataStore.h"
 #include "rff/EventBus.h"
@@ -94,6 +95,9 @@ namespace rff
 		const PlatformServices& Services() const noexcept { return _services; }
 		PapyrusMonitor& Monitor() noexcept { return _monitor; }
 		StormDetector& Storms() noexcept { return _storms; }
+		// Phase 2 OnMagicEffectApply gate (mode from [Stabilization] sMagicEffectCoalescing;
+		// exclusions are resolved in OnDataLoaded).
+		CoalescingGate& MagicEffectGate() noexcept { return *_magicGate; }
 		// Papyrus monitor + storm dry-run report ("" when stabilization is off).
 		[[nodiscard]] std::string StabilizationReport() const;
 
@@ -183,6 +187,8 @@ namespace rff
 		ActionRegistry _actions;
 		PapyrusMonitor _monitor;
 		StormDetector _storms;
+		std::unique_ptr<CoalescingGate> _magicGate;
+		CoalescingGateConfig MagicGateConfig(bool resolveExclusions);
 		ActorStateCache _actorCache;
 		InventoryCache _inventory;
 		FormListCache _keywords;

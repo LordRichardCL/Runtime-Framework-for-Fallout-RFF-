@@ -109,6 +109,10 @@ namespace rff
 			std::uint32_t reportIntervalSeconds{ 300 };// log a summary when something happened (0 = never)
 			std::uint32_t maxLogParsePerSecond{ 200 };// beyond this, log events are only counted
 			bool stormDryRun{ true };                 // with the monitor: report event storms phase 2 would damp
+			// Phase 2: OnMagicEffectApply coalescing. Off | DryRun | Enforce.
+			std::string magicEffectCoalescing{ "Off" };
+			std::uint32_t coalesceWindowMs{ 100 };
+			std::string coalesceExcludeEffects;       // comma list of Plugin.esp|0xID
 			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm
 		} stabilization;
 

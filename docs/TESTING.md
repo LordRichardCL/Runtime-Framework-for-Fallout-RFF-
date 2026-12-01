@@ -18,8 +18,8 @@ Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also ne
 
 With the shipped INI, just load a save (or start a new game). Within about 5 seconds you should see:
 
-1. **A HUD notification:** `Runtime Framework 0.6.0 active (1.10.163)` (or `Next-Gen`).
-2. **A status label in the top-right corner of the HUD,** for example `RFF 0.6.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
+1. **A HUD notification:** `Runtime Framework 0.7.0 active (1.10.163)` (or `Next-Gen`).
+2. **A status label in the top-right corner of the HUD,** for example `RFF 0.7.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
    - **green** means healthy;
    - **amber** means busy, still starting, or a failed self-test check (`CHECK LOG`);
    - **red** means overloaded.
@@ -40,7 +40,7 @@ The self-test checks:
 
 **Any `[FAIL]` line in `RuntimeFramework.log` is the first thing to report.** The log also confirms each stage of startup:
 
-- `Runtime Framework 0.6.0 loaded`
+- `Runtime Framework 0.7.0 loaded`
 - `Papyrus: native functions bound`
 - `EventSinks: registered …` (×12)
 - `Runtime Framework ready: …`
@@ -109,6 +109,13 @@ Once steps 1 and 2 pass, set `[Stabilization] bEnablePapyrusMonitor = true` and 
 - **Event storms (phase 2 dry run):** the report lists bursts like `Hit on 0x0001A2B3: peak 340/s … (88% fewer)`, showing how much phase 2 *would* reduce them. Nothing is changed. A big fight or a mass item transfer is a good way to produce some.
 
 This data is what phase 2 (active mitigation, see `STABILIZATION.md`) will be designed from. Please include the report in your feedback.
+
+## 5c. Optional: OnMagicEffectApply coalescing (phase 2)
+
+1. Set `[Stabilization] sMagicEffectCoalescing = DryRun`, play for a while (fights, cloak-heavy areas), and run `cgf "RFF:Runtime.GetPapyrusReport"`.
+   - The log should show `Coalescing: OnMagicEffectApply coalescing active in DryRun mode`. A message saying the handler was not found means nothing was installed; please report it.
+   - The report's `OnMagicEffectApply coalescing` line shows how many applications **actually reached Papyrus**, and how many repeats Enforce would skip.
+2. Only if those numbers look worthwhile, try `Enforce`. Then watch for any mod behaving differently, especially anything reacting to effects being applied. If something does, note the effect and add it to `sCoalesceExcludeEffects`, or switch back to `Off`.
 
 ## 6. What to send back
 

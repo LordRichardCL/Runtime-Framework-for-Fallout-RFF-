@@ -1,5 +1,5 @@
 // On-screen status indicator: a small text label in a corner of the HUD
-// ("RFF 0.6.0 | OK | Normal | 42 ev/s | test 14/14"), colour-coded by health,
+// ("RFF 0.7.0 | OK | Normal | 42 ev/s | test 14/14"), colour-coded by health,
 // plus a one-time HUD notification after each load.
 //
 // Implementation notes:

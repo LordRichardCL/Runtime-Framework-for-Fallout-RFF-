@@ -31,6 +31,32 @@ namespace rff
 		for (auto& b : _triggerBuckets) {
 			b.Configure(kTriggerRatePerType, kTriggerBurst);
 		}
+		_magicGate = std::make_unique<CoalescingGate>(MagicGateConfig(false));
+	}
+
+	CoalescingGateConfig Runtime::MagicGateConfig(bool resolveExclusions)
+	{
+		CoalescingGateConfig g;
+		const auto& st = _config.stabilization;
+		g.mode = ParseCoalesceMode(st.magicEffectCoalescing, CoalesceMode::Off);
+		g.window = std::chrono::milliseconds(st.coalesceWindowMs);
+		if (resolveExclusions && !st.coalesceExcludeEffects.empty()) {
+			RuleLoader parser(_rules, _services.forms);
+			for (auto part : Split(st.coalesceExcludeEffects, ',')) {
+				part = Trim(part);
+				if (part.empty()) {
+					continue;
+				}
+				std::string err;
+				const auto v = parser.ParseScalar(part, &err);
+				if (v && v->GetKind() == Value::Kind::Form) {
+					g.excludedEffects.push_back(v->AsForm());
+				} else {
+					log::warn("Config: [Stabilization] sCoalesceExcludeEffects: '{}' is not a loaded form ({})", part, err);
+				}
+			}
+		}
+		return g;
 	}
 
 	Runtime::~Runtime() { Shutdown(); }
@@ -108,6 +134,8 @@ namespace rff
 
 	void Runtime::OnDataLoaded()
 	{
+		// Exclusions name forms, which only resolve once plugins are loaded.
+		_magicGate = std::make_unique<CoalescingGate>(MagicGateConfig(true));
 		if (_config.rules.autoLoad) {
 			const auto r = ReloadRuleFiles();
 			log::info("Runtime: rule files loaded: {}", r.Summary());
@@ -381,10 +409,14 @@ namespace rff
 
 	std::string Runtime::StabilizationReport() const
 	{
-		if (!_config.stabilization.enableMonitor) {
-			return {};
+		std::string r;
+		if (_magicGate->Mode() != CoalesceMode::Off) {
+			r += _magicGate->Report();
 		}
-		std::string r = _monitor.Report(15);
+		if (!_config.stabilization.enableMonitor) {
+			return r;
+		}
+		r += _monitor.Report(15);
 		if (_config.stabilization.stormDryRun) {
 			StormDetector::NameFn nameOf;
 			if (_services.forms) {

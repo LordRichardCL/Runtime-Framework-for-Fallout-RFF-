@@ -11,6 +11,7 @@
 #include "GameActions.h"
 #include "Indicator.h"
 #include "Stabilization.h"
+#include "Coalescing.h"
 #include "Papyrus.h"
 #include "Platform.h"
 
@@ -117,6 +118,7 @@ namespace rff::f4se
 			g_runtime->OnDataLoaded();
 			StartIndicator();
 			StartStabilization();
+			StartMagicEffectCoalescing();
 
 			// Sanity checks: surface misconfiguration early and loudly in the log.
 			if (!F4SE::GetTaskInterface()) {
@@ -206,8 +208,8 @@ namespace rff::f4se
 		log::info("Settings: indicator={} selfTestOnLoad={} eventSinks={} pollers={} papyrusDelivery={} trace='{}' ruleTriggers={}",
 			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
 			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
-		log::info("Settings: stabilization monitor={} (feeds backpressure: {})", config.stabilization.enableMonitor,
-			config.stabilization.feedBackpressure);
+		log::info("Settings: stabilization monitor={} (feeds backpressure: {}) magicEffectCoalescing={}", config.stabilization.enableMonitor,
+			config.stabilization.feedBackpressure, config.stabilization.magicEffectCoalescing);
 		g_runtime = std::make_unique<Runtime>(std::move(config));
 
 		PlatformServices services;
