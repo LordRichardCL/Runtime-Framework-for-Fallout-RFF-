@@ -19,7 +19,8 @@ namespace rff
 
 	Runtime::Runtime(Config config) :
 		_config(std::move(config)),
-		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended }),
+		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended, 512,
+			_config.stabilization.errorFloodPerSecond }),
 		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold })
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
@@ -74,9 +75,12 @@ namespace rff
 			}
 			if (_config.stabilization.enableMonitor) {
 				_storms.Tick(Clock::now());
+				_monitor.Tick(Clock::now());
 			}
+			// The profiling report already includes the stabilization section; don't log it twice.
+			const bool profilingNow = _config.general.enableProfiling && ticks % 6 == 0;
 			const auto every = _config.stabilization.reportIntervalSeconds / 10;
-			if (_config.stabilization.enableMonitor && every > 0 && ticks % static_cast<int>(every) == 0 &&
+			if (_config.stabilization.enableMonitor && every > 0 && ticks % static_cast<int>(every) == 0 && !profilingNow &&
 				(_monitor.ConsumeActivity() | _storms.ConsumeActivity())) {
 				const auto report = StabilizationReport();
 				for (auto line : Split(report, '\n')) {
@@ -382,7 +386,11 @@ namespace rff
 		}
 		std::string r = _monitor.Report(15);
 		if (_config.stabilization.stormDryRun) {
-			r += _storms.Report(10);
+			StormDetector::NameFn nameOf;
+			if (_services.forms) {
+				nameOf = [forms = _services.forms](FormID id) { return forms->PluginNameOf(id).value_or(std::string()); };
+			}
+			r += _storms.Report(10, nameOf);
 		}
 		return r;
 	}

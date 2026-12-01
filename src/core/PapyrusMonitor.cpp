@@ -37,8 +37,10 @@ namespace rff
 
 	bool PapyrusMonitor::IsStackDumpMessage(std::string_view message) noexcept
 	{
-		// "Suspended stack count is over our warning threshold, dumping stacks:"
-		return ContainsI(message, "dumping stacks") || ContainsI(message, "over our warning threshold");
+		// The engine's message: "Suspended stack count is over our warning threshold, dumping stacks:".
+		// In-game data showed a second match at only 7 suspended stacks, so require the
+		// dump phrase itself rather than the threshold wording alone.
+		return ContainsI(message, "dumping stack");
 	}
 
 	std::vector<std::pair<std::string, std::string>> PapyrusMonitor::ParseStackFrames(std::string_view msg)
@@ -138,9 +140,33 @@ namespace rff
 	void PapyrusMonitor::OnLog(LogSeverity severity, std::string_view message, TimePoint now)
 	{
 		std::lock_guard lock(_mutex);
+		const bool isError = severity == LogSeverity::Error || severity == LogSeverity::Fatal;
+
+		// Error rate in one-second windows.
+		if (_rateWindow == TimePoint{}) {
+			_rateWindow = now;
+		} else if (now - _rateWindow >= std::chrono::seconds(1)) {
+			const bool wasFlood = _stats.errorFlood;
+			_stats.errorsPerSecond = now - _rateWindow >= std::chrono::seconds(2) ? 0 : _errorsThisSecond;
+			_stats.peakErrorsPerSecond = std::max(_stats.peakErrorsPerSecond, _stats.errorsPerSecond);
+			_stats.errorFlood = _stats.errorsPerSecond >= _cfg.errorFloodPerSecond;
+			if (wasFlood != _stats.errorFlood) {
+				_activity = true;
+			}
+			_errorsThisSecond = 0;
+			_rateWindow = now;
+		}
+		if (isError) {
+			++_errorsThisSecond;
+		}
+		if (!message.empty()) {
+			++_stats.parsed;
+		}
+
 		if (IsStackDumpMessage(message)) {
 			++_stats.stackDumps;
 			_stats.lastStackDump = now;
+			_stats.lastDumpMessage = std::string(FirstLine(message).substr(0, 200));
 			_inDump = true;
 			_dumpUntil = now + kDumpWindow;
 			_activity = true;
@@ -148,7 +174,6 @@ namespace rff
 			_inDump = false;
 		}
 
-		const bool isError = severity == LogSeverity::Error || severity == LogSeverity::Fatal;
 		const bool isWarning = severity == LogSeverity::Warning;
 		if (isError) {
 			++_stats.errors;
@@ -170,6 +195,9 @@ namespace rff
 				i.function = function;
 				i.lastSeen = now;
 			}
+		}
+		if (isError) {
+			++_parsedErrors;
 		}
 		if (isError || isWarning) {
 			auto& i = Issue(frames.front().first);
@@ -219,15 +247,43 @@ namespace rff
 									"stack dumps {} | errors {} warnings {}\n",
 			LoadLevelName(s.level), s.running, s.suspended, s.avgSuspended, s.peakSuspended, s.pendingMessages, s.stackDumps, s.errors,
 			s.warnings);
+		if (s.errors > 0) {
+			r += std::format("Papyrus VM: error rate {}/s now, peak {}/s{} | text analysed for {} of {} messages (cap per second protects the game)\n",
+				s.errorsPerSecond, s.peakErrorsPerSecond, s.errorFlood ? " | ERROR FLOOD: a script is stuck in an error loop" : "", s.parsed,
+				s.errors + s.warnings);
+		}
+		if (!s.lastDumpMessage.empty()) {
+			r += std::format("Papyrus VM: last stack dump message: \"{}\"\n", s.lastDumpMessage);
+		}
 		const auto top = TopScripts(topN);
+		std::uint64_t parsedErrors = 0;
+		{
+			std::lock_guard lock(_mutex);
+			parsedErrors = _parsedErrors;
+		}
 		if (top.empty()) {
 			r += "Papyrus VM: no script errors attributed yet\n";
 		}
 		for (const auto& i : top) {
-			r += std::format("  {:<40} errors {:>5}  warnings {:>5}  in dumps {:>4}  last {}(): {}\n", i.script, i.errors, i.warnings,
-				i.inStackDumps, i.function, i.lastMessage);
+			const double share = parsedErrors ? 100.0 * static_cast<double>(i.errors) / static_cast<double>(parsedErrors) : 0.0;
+			r += std::format("  {:<40} errors {:>7} ({:>4.1f}%)  warnings {:>5}  in dumps {:>4}  last {}(): {}\n", i.script, i.errors, share,
+				i.warnings, i.inStackDumps, i.function, i.lastMessage);
 		}
 		return r;
+	}
+
+	void PapyrusMonitor::Tick(TimePoint now)
+	{
+		std::lock_guard lock(_mutex);
+		if (_rateWindow != TimePoint{} && now - _rateWindow >= std::chrono::seconds(2)) {
+			if (_stats.errorFlood) {
+				_activity = true;
+			}
+			_stats.errorsPerSecond = 0;
+			_stats.errorFlood = false;
+			_errorsThisSecond = 0;
+			_rateWindow = TimePoint{};
+		}
 	}
 
 	bool PapyrusMonitor::ConsumeActivity()
@@ -243,5 +299,8 @@ namespace rff
 		_scripts.clear();
 		_activity = false;
 		_inDump = false;
+		_rateWindow = {};
+		_errorsThisSecond = 0;
+		_parsedErrors = 0;
 	}
 }

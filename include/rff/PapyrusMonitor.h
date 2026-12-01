@@ -27,6 +27,7 @@ namespace rff
 		std::uint32_t elevatedSuspended{ 100 };  // suspended stacks -> Elevated
 		std::uint32_t criticalSuspended{ 400 };  // suspended stacks -> Critical
 		std::size_t maxTrackedScripts{ 512 };
+		std::uint32_t errorFloodPerSecond{ 100 };  // sustained errors/s that count as an error flood
 	};
 
 	struct VMStatsSnapshot
@@ -41,6 +42,11 @@ namespace rff
 		std::uint64_t stackDumps{ 0 };
 		std::uint64_t errors{ 0 };
 		std::uint64_t warnings{ 0 };
+		std::uint64_t parsed{ 0 };          // messages whose text was analysed (rest only counted)
+		std::uint32_t errorsPerSecond{ 0 }; // last complete second
+		std::uint32_t peakErrorsPerSecond{ 0 };
+		bool errorFlood{ false };
+		std::string lastDumpMessage;        // first line of the message that signalled the last dump
 		TimePoint lastStackDump{};
 		LoadLevel level{ LoadLevel::Normal };
 	};
@@ -83,6 +89,8 @@ namespace rff
 		// True once if anything noteworthy happened since the last call (for periodic log summaries).
 		bool ConsumeActivity();
 		void Reset();
+		// Clears a stale error rate / flood flag when the VM has gone quiet (maintenance).
+		void Tick(TimePoint now);
 
 		// "[Quest (0F012345)].MyMod:MyScript.OnTimer() - ..." -> {"MyMod:MyScript", "OnTimer"}.
 		// Returns every frame found, innermost first.
@@ -100,5 +108,8 @@ namespace rff
 		bool _activity{ false };
 		bool _inDump{ false };  // following log messages belong to a stack dump
 		TimePoint _dumpUntil{};
+		TimePoint _rateWindow{};
+		std::uint32_t _errorsThisSecond{ 0 };
+		std::uint64_t _parsedErrors{ 0 };  // errors with attributable text, for share percentages
 	};
 }

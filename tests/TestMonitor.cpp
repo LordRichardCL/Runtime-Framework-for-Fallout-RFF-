@@ -336,3 +336,93 @@ TEST_CASE("Events 0.6: names, C API values are stable, FormDeleted purges caches
 	CHECK(sched.RunUntil([&] { return !rt.ActorCache().Get(0xA1).has_value() && !rt.Inventory().IsTracked(0xC0); }));
 	rt.Shutdown();
 }
+
+TEST_CASE("Monitor (from first in-game session): dump detection needs the dump phrase")
+{
+	PapyrusMonitor m;
+	const auto t = Clock::now();
+	m.OnLog(LogSeverity::Warning, "Some script value is over our warning threshold", t);  // no longer a dump
+	CHECK_EQ(m.Stats().stackDumps, 0u);
+	m.OnLog(LogSeverity::Warning, kDumpHeader, t);
+	CHECK_EQ(m.Stats().stackDumps, 1u);
+	CHECK(m.Stats().lastDumpMessage == "Suspended stack count is over our warning threshold, dumping stacks:");
+	CHECK(m.Report().find("last stack dump message") != std::string::npos);
+}
+
+TEST_CASE("Monitor (from first in-game session): error flood detected, attributed with share, cleared when quiet")
+{
+	PapyrusMonitorConfig cfg;
+	cfg.errorFloodPerSecond = 100;
+	PapyrusMonitor m(cfg);
+	const auto t0 = Clock::now();
+	constexpr std::string_view ss2 =
+		"Cannot access an element of a None array\nstack:\n\t[SS2_Quest (17001234)].simsettlementsv2:quests:settlementmanager.ConfigureSettlementDataStore() - \"x.psc\" Line 1";
+	// 3 seconds at ~6,000 errors/s, like the recorded session; most only counted (parse cap).
+	for (int sec = 0; sec < 3; ++sec) {
+		for (int i = 0; i < 6000; ++i) {
+			const auto when = t0 + std::chrono::seconds(sec) + std::chrono::microseconds(i * 100);
+			m.OnLog(LogSeverity::Error, i < 190 ? ss2 : std::string_view{}, when);
+		}
+		for (int i = 0; i < 10; ++i) {
+			m.OnLog(LogSeverity::Error, kNoneError, t0 + std::chrono::seconds(sec) + std::chrono::milliseconds(700 + i));
+		}
+	}
+	m.OnLog(LogSeverity::Info, "tick", t0 + std::chrono::seconds(3));  // closes the last window
+	auto s = m.Stats();
+	CHECK(s.errorFlood);
+	CHECK(s.errorsPerSecond >= 6000u);
+	CHECK(s.peakErrorsPerSecond >= 6000u);
+	CHECK(s.parsed < s.errors);  // the cap is visible in the numbers
+	const auto report = m.Report();
+	CHECK(report.find("ERROR FLOOD") != std::string::npos);
+	CHECK(report.find("simsettlementsv2:quests:settlementmanager") != std::string::npos);
+	CHECK(report.find("(95.0%)") != std::string::npos);  // 570 of 600 parsed errors
+	CHECK(m.TopScripts(1).at(0).function == "ConfigureSettlementDataStore");
+	m.Tick(t0 + std::chrono::seconds(10));
+	s = m.Stats();
+	CHECK(!s.errorFlood && s.errorsPerSecond == 0u);
+}
+
+TEST_CASE("Storms (from first in-game session): report names the effect, source and plugins")
+{
+	StormDetector d({ 30 });
+	const auto t0 = Clock::now();
+	// A cloak-style effect re-applied on refs from plugin index 0x03 (ModB.esp in FakeForms).
+	for (int i = 0; i < 64; ++i) {
+		d.Observe(Ev(EventType::MagicEffectApply, 0x02000AAA, 0x030B9FD0, 0x02000E1F), t0 + std::chrono::milliseconds(i * 15));
+	}
+	d.Observe(Ev(EventType::MagicEffectApply, 0x14, 0x030B9FD0, 0x00000123), t0 + std::chrono::milliseconds(990));
+	d.Flush(t0 + 1s);
+	const auto r = d.Top(1).at(0);
+	CHECK(r.topObject == 0x02000E1Fu);
+	CHECK(r.topSource == 0x02000AAAu);
+	FakeForms forms;
+	const auto report = d.Report(5, [&](FormID id) { return forms.PluginNameOf(id).value_or(std::string()); });
+	CHECK(report.find("0x030b9fd0 [ModB.esp]") != std::string::npos);
+	CHECK(report.find("mostly 0x02000e1f [ModA.esp] from 0x02000aaa [ModA.esp]") != std::string::npos);
+}
+
+TEST_CASE("Status (from first in-game session): ERROR FLOOD state and error rate on the indicator")
+{
+	Config c;
+	c.rules.autoLoad = false;
+	c.stabilization.enableMonitor = true;
+	Runtime rt(c);
+	rt.OnDataLoaded();
+	const auto t0 = Clock::now();
+	rt.OnVMStats(12, 3, 0, 0);
+	for (int sec = 0; sec < 2; ++sec) {
+		for (int i = 0; i < 6300; ++i) {
+			rt.Monitor().OnLog(LogSeverity::Error, {}, t0 + std::chrono::seconds(sec) + std::chrono::microseconds(i * 150));
+		}
+	}
+	rt.Monitor().OnLog(LogSeverity::Info, {}, t0 + std::chrono::seconds(2));
+	StatusTracker tracker(c.indicator);
+	const auto st = tracker.Update(rt, Clock::now());
+	CHECK(st.text.find("ERROR FLOOD") != std::string::npos);
+	CHECK(st.text.find("err 6.3k/s") != std::string::npos);
+	CHECK(st.level == HealthLevel::Warn);
+	// New defaults derived from the session (baseline ~70 suspended was normal there).
+	CHECK_EQ(Config{}.stabilization.elevatedSuspended, 250u);
+	CHECK_EQ(Config{}.stabilization.criticalSuspended, 700u);
+}

@@ -100,10 +100,13 @@ namespace rff
 		struct Stabilization
 		{
 			bool enableMonitor{ false };              // observe VM stats + error log (no hooks, read-only)
-			std::uint32_t elevatedSuspended{ 100 };   // smoothed suspended stacks -> Elevated
-			std::uint32_t criticalSuspended{ 400 };   // ... -> Critical
+			// Defaults from a real 400+ plugin modlist: ~70 suspended stacks is normal there,
+			// the stack dump hit at >1000. 100 flapped constantly; these mark real backlog.
+			std::uint32_t elevatedSuspended{ 250 };   // smoothed suspended stacks -> Elevated
+			std::uint32_t criticalSuspended{ 700 };   // ... -> Critical
+			std::uint32_t errorFloodPerSecond{ 100 }; // Papyrus errors/s that mean a script is stuck in an error loop
 			bool feedBackpressure{ true };            // RFF throttles its own deliveries on real VM load
-			std::uint32_t reportIntervalSeconds{ 60 };// log a summary when something happened (0 = never)
+			std::uint32_t reportIntervalSeconds{ 300 };// log a summary when something happened (0 = never)
 			std::uint32_t maxLogParsePerSecond{ 200 };// beyond this, log events are only counted
 			bool stormDryRun{ true };                 // with the monitor: report event storms phase 2 would damp
 			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm

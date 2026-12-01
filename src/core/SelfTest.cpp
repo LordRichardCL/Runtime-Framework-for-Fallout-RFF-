@@ -154,8 +154,10 @@ namespace rff
 				rep.Add("event bus round trip", st->observed.load() == 3, std::format("{}/3 events observed", st->observed.load()));
 				rep.Add("worker thread", st->taskRan.load() && st->taskOffMain.load(), st->taskRan ? "ran off the main thread" : "did not run");
 				rep.Add("delayed task", st->timerFired.load());
-				rep.Add("main-thread load", true,
-					std::format("{} (pump latency {:.1f} ms)", LoadLevelName(rt.Backpressure().Level()), rt.Backpressure().SmoothedLatencyMs()));
+				rep.Add("load", true,
+					std::format("frame {} ({:.1f} ms pump latency), Papyrus VM {}{}", LoadLevelName(rt.Backpressure().LatencyLevel()),
+						rt.Backpressure().SmoothedLatencyMs(), LoadLevelName(rt.Monitor().Level()),
+						rt.GetConfig().stabilization.enableMonitor ? "" : " (monitor off)"));
 				const auto text = rep.Format();  // keep alive: Split returns views into it
 				for (auto line : Split(text, '\n')) {
 					if (!line.empty()) {

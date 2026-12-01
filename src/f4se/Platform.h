@@ -27,6 +27,7 @@ namespace rff::f4se
 		std::optional<FormID> Resolve(std::string_view plugin, std::uint32_t localID) const override;
 		std::optional<std::int32_t> LoadOrderOf(std::string_view plugin) const override;
 		std::optional<FormID> ResolveEditorID(std::string_view edid) const override;
+		std::optional<std::string> PluginNameOf(FormID id) const override;
 	};
 
 	class WorldProvider final : public IWorldProvider

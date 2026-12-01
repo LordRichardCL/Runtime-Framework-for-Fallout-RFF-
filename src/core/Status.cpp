@@ -43,6 +43,9 @@ namespace rff
 		} else if (recentDump) {
 			s.level = HealthLevel::Warn;
 			state = "STACK DUMP";
+		} else if (monitor && vm.errorFlood) {
+			s.level = HealthLevel::Warn;
+			state = "ERROR FLOOD";
 		} else if (testFailed) {
 			s.level = HealthLevel::Warn;
 			state = "CHECK LOG";
@@ -65,6 +68,10 @@ namespace rff
 			s.text += std::format(" | VM {}/{}", vm.running, vm.suspended);
 			if (vm.stackDumps > 0) {
 				s.text += std::format(" dumps {}", vm.stackDumps);
+			}
+			if (vm.errorsPerSecond > 0) {
+				s.text += vm.errorsPerSecond >= 1000 ? std::format(" err {:.1f}k/s", vm.errorsPerSecond / 1000.0)
+				                                     : std::format(" err {}/s", vm.errorsPerSecond);
 			}
 		}
 		if (_cfg.showLastEvent) {

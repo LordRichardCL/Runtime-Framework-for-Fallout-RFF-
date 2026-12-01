@@ -109,6 +109,14 @@ namespace rfftest
 			}
 			return std::nullopt;
 		}
+		std::optional<std::string> PluginNameOf(rff::FormID id) const override
+		{
+			const auto index = id >> 24;
+			if (index == 0xFF) {
+				return std::string("runtime");
+			}
+			return index < plugins.size() ? std::optional<std::string>(plugins[index]) : std::nullopt;
+		}
 		std::optional<rff::FormID> ResolveEditorID(std::string_view edid) const override
 		{
 			if (rff::IEquals(edid, "ActorTypeRobot")) {

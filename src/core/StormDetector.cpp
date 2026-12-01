@@ -57,10 +57,16 @@ namespace rff
 		}
 		auto& w = it->second;
 		++w.count;
+		const auto other = e.type == EventType::ItemRemoved ? e.target : e.source;
+		if (w.objects.size() < 32 || w.objects.contains(e.object)) {
+			++w.objects[e.object];
+		}
+		if (w.sources.size() < 32 || w.sources.contains(other)) {
+			++w.sources[other];
+		}
 		if (w.merged.size() < kMaxKeysPerTarget) {
 			// Phase 2 would merge identical (source, object) events within one coalesce window.
 			const auto sub = static_cast<std::uint64_t>((now - _windowStart) / _cfg.coalesceWindow);
-			const auto other = e.type == EventType::ItemRemoved ? e.target : e.source;
 			w.merged.insert((static_cast<std::uint64_t>(other) * 0x9E3779B97F4A7C15ull) ^ (static_cast<std::uint64_t>(e.object) << 8) ^ sub);
 		}
 	}
@@ -90,6 +96,19 @@ namespace rff
 			r.wouldDeliver += std::max<std::size_t>(1, w.merged.size());
 			r.peakPerSecond = std::max(r.peakPerSecond, w.count);
 			r.lastSeen = _windowStart;
+			auto top = [](const std::unordered_map<FormID, std::uint32_t>& m) {
+				FormID best = 0;
+				std::uint32_t n = 0;
+				for (const auto& [id, c] : m) {
+					if (c > n || (c == n && id < best)) {
+						best = id;
+						n = c;
+					}
+				}
+				return best;
+			};
+			r.topObject = top(w.objects);
+			r.topSource = top(w.sources);
 		}
 		_current.clear();
 	}
@@ -134,8 +153,15 @@ namespace rff
 		return _stormWindows;
 	}
 
-	std::string StormDetector::Report(std::size_t topN) const
+	std::string StormDetector::Report(std::size_t topN, const NameFn& nameOf) const
 	{
+		auto name = [&](FormID id) -> std::string {
+			if (!id) {
+				return "none";
+			}
+			const auto plugin = nameOf ? nameOf(id) : std::string();
+			return plugin.empty() ? std::format("{:#010x}", id) : std::format("{:#010x} [{}]", id, plugin);
+		};
 		const auto top = Top(topN);
 		std::uint64_t events = 0, deliver = 0;
 		for (const auto& r : Top(1u << 20)) {
@@ -145,8 +171,8 @@ namespace rff
 		std::string s = std::format("Event storms (phase 2 dry run, nothing changed): {} storm-seconds, {} events; coalescing would deliver {} ({:.0f}% fewer)\n",
 			StormWindows(), events, deliver, events ? 100.0 * (1.0 - static_cast<double>(deliver) / static_cast<double>(events)) : 0.0);
 		for (const auto& r : top) {
-			s += std::format("  {:<17} on {:#010x}: peak {:>4}/s over {:>3} s, {:>6} events -> {:>6} ({:.0f}% fewer)\n", EventTypeName(r.type),
-				r.target, r.peakPerSecond, r.windows, r.events, r.wouldDeliver, r.Reduction() * 100.0);
+			s += std::format("  {:<17} on {}: peak {}/s over {} s, {} events -> {} ({:.0f}% fewer) | mostly {} from {}\n", EventTypeName(r.type),
+				name(r.target), r.peakPerSecond, r.windows, r.events, r.wouldDeliver, r.Reduction() * 100.0, name(r.topObject), name(r.topSource));
 		}
 		return s;
 	}

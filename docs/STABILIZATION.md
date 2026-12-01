@@ -67,6 +67,34 @@ Each part will be a separate INI switch, off by default, and tested against Buff
 - drop events that carry state, such as quest stages or `OnDeath`;
 - touch scripts that aren't misbehaving.
 
+## Findings from the first in-game session
+
+The session: Fallout 4 1.10.163 (OG), about 98 minutes, a load order of roughly 400 plugins with Sim Settlements 2 and many of its add-ons, monitor on.
+
+| Measured | Value | What it means |
+|---|---|---|
+| Self-test | 20/20 passed | Every subsystem works on OG |
+| Engine events through RFF | 2.08 million | Queue high-water mark 33 of 16,384; zero dropped; frame load Normal throughout |
+| Papyrus errors | **37.4 million** (about 6,300 per second) | An **error loop**. Of the parsed errors, almost all came from `simsettlementsv2:quests:settlementmanager.ConfigureSettlementDataStore()`: "Cannot access an element of a None array" |
+| `MagicEffectApply` | 2.05 million (98.6% of all events) | Constant re-application around 64 per second on a cluster of refs from one plugin (load-order index 0x3B), sustained for 20+ minutes |
+| Storm dry run | 66% fewer deliveries overall, 83–97% on load-time bursts | Coalescing has a large, measurable effect on this modlist |
+| Suspended stacks | Baseline about 70, peak 1,309 at save load | One real stack dump at load. The old Elevated threshold (100) sat too close to normal and flapped |
+
+**Changes made from this data (0.6.1):**
+
+- Default thresholds are now 250 (Elevated) and 700 (Critical).
+- Error floods are detected (`iErrorFloodPerSecond`), shown on the indicator (`ERROR FLOOD`, `err 6.3k/s`), and reported with each script's share of the errors.
+- The report shows how many messages were analysed versus only counted.
+- Stack-dump detection requires the dump phrase. A second "dump" was flagged at 7 suspended stacks, so the triggering message is now logged too.
+- Storm reports name the dominant effect or item, its source, and the plugins involved.
+- Periodic summaries default to every 300 seconds and are never logged twice alongside the profiling report.
+
+**What it means for phase 2:**
+
+1. **`OnMagicEffectApply` coalescing is the top candidate.** It dominates event volume and coalesces well.
+2. **Error loops can't be fixed by coalescing.** A script failing 6,300 times a second needs the mod fixed, or the bad data cleaned up. RFF's job there is to name it precisely, which it now does.
+3. Load-time bursts (peaks of 1,300 suspended stacks) are the second candidate, through dump prevention.
+
 ## Why measure first
 
 A wrong intervention here is worse than none: coalescing an event a quest relies on, or delaying the wrong script, can break a playthrough. The phase 1 data, meaning which scripts dump and which events dominate under load on real modlists, decides which phase 2 mitigations are worth building and where their thresholds belong.

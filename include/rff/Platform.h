@@ -72,6 +72,8 @@ namespace rff
 		virtual std::optional<std::int32_t> LoadOrderOf(std::string_view plugin) const = 0;
 		// Form by EditorID (optional; adapters may return nullopt).
 		virtual std::optional<FormID> ResolveEditorID(std::string_view) const { return std::nullopt; }
+		// The plugin a FormID comes from ("SS2.esm"; "runtime" for 0xFF forms), for reports.
+		virtual std::optional<std::string> PluginNameOf(FormID) const { return std::nullopt; }
 	};
 
 	// A light, copyable snapshot of an actor captured on the main thread so that

@@ -129,6 +129,32 @@ namespace rff::f4se
 		return form ? std::optional<FormID>(form->GetFormID()) : std::nullopt;
 	}
 
+	std::optional<std::string> FormResolver::PluginNameOf(FormID id) const
+	{
+		// The top byte of a FormID is the plugin's compile index (0xFE = light plugin,
+		// whose index sits in bits 12-23; 0xFF = created at runtime). A plain read of
+		// the data handler's compiled file list: no relocation, same on both runtimes.
+		const auto index = id >> 24;
+		if (index == 0xFF) {
+			return std::string("created in game");
+		}
+		auto* dh = RE::TESDataHandler::GetSingleton();
+		if (!dh) {
+			return std::nullopt;
+		}
+		const auto& files = dh->compiledFileCollection;
+		const RE::TESFile* file = nullptr;
+		if (index == 0xFE) {
+			const auto light = (id >> 12) & 0xFFF;
+			if (light < files.smallFiles.size()) {
+				file = files.smallFiles[light];
+			}
+		} else if (index < files.files.size()) {
+			file = files.files[index];
+		}
+		return file ? std::optional<std::string>(std::string(file->GetFilename())) : std::nullopt;
+	}
+
 	// ========================================================== world provider
 
 	namespace

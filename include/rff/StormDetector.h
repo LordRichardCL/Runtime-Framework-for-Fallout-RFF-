@@ -12,6 +12,7 @@
 // See docs/STABILIZATION.md.
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -38,6 +39,8 @@ namespace rff
 		std::uint64_t events{ 0 };           // events seen during those windows
 		std::uint64_t wouldDeliver{ 0 };     // deliveries after the would-be coalescing
 		std::uint32_t peakPerSecond{ 0 };
+		FormID topObject{ 0 };               // most frequent effect / item / base in the storm
+		FormID topSource{ 0 };               // most frequent caster / attacker / other party
 		TimePoint lastSeen{};
 
 		[[nodiscard]] double Reduction() const noexcept
@@ -60,7 +63,9 @@ namespace rff
 
 		[[nodiscard]] std::vector<StormRecord> Top(std::size_t n) const;
 		[[nodiscard]] std::uint64_t StormWindows() const;
-		[[nodiscard]] std::string Report(std::size_t topN = 10) const;
+		// `nameOf` (optional) turns a FormID into its plugin name for the report.
+		using NameFn = std::function<std::string(FormID)>;
+		[[nodiscard]] std::string Report(std::size_t topN = 10, const NameFn& nameOf = {}) const;
 		bool ConsumeActivity();
 
 	private:
@@ -77,6 +82,8 @@ namespace rff
 		struct Window
 		{
 			std::uint32_t count{ 0 };
+			std::unordered_map<FormID, std::uint32_t> objects;  // bounded
+			std::unordered_map<FormID, std::uint32_t> sources;  // bounded
 			std::unordered_set<std::uint64_t> merged;  // (source, object, sub-window) the would-be coalescer keeps
 		};
 
