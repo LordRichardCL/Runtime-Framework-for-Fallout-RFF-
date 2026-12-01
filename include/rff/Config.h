@@ -96,6 +96,17 @@ namespace rff
 			std::uint32_t traceMaxPerSecond{ 20 };
 		} debug;
 
+		// Passive stabilization (docs/STABILIZATION.md). Phase 1: read-only Papyrus monitor.
+		struct Stabilization
+		{
+			bool enableMonitor{ false };              // observe VM stats + error log (no hooks, read-only)
+			std::uint32_t elevatedSuspended{ 100 };   // smoothed suspended stacks -> Elevated
+			std::uint32_t criticalSuspended{ 400 };   // ... -> Critical
+			bool feedBackpressure{ true };            // RFF throttles its own deliveries on real VM load
+			std::uint32_t reportIntervalSeconds{ 60 };// log a summary when something happened (0 = never)
+			std::uint32_t maxLogParsePerSecond{ 200 };// beyond this, log events are only counted
+		} stabilization;
+
 		struct Rules
 		{
 			std::string directory{ "Data/F4SE/Plugins/RuntimeFramework/Rules" };

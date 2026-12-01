@@ -21,6 +21,7 @@
 #include "rff/Config.h"
 #include "rff/DataStore.h"
 #include "rff/EventBus.h"
+#include "rff/PapyrusMonitor.h"
 #include "rff/Platform.h"
 #include "rff/Rules.h"
 #include "rff/Safety.h"
@@ -90,6 +91,12 @@ namespace rff
 		Profiler& GetProfiler() noexcept { return _profiler; }
 		BackpressureMonitor& Backpressure() noexcept { return *_backpressure; }
 		const PlatformServices& Services() const noexcept { return _services; }
+		PapyrusMonitor& Monitor() noexcept { return _monitor; }
+
+		// ------------------------------------------------- passive stabilization
+		// Feed from the VM's StatsEvent / LogEvent (any thread).
+		void OnVMStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects);
+		void OnVMLog(LogSeverity severity, std::string_view message);
 
 		// --------------------------------------------------------------- events
 		bool PostCustomEvent(std::string_view name, FormID source, FormID target, FormID object, float value, std::int32_t count);
@@ -170,6 +177,7 @@ namespace rff
 		DataStore _data;
 		RuleEngine _rules;
 		ActionRegistry _actions;
+		PapyrusMonitor _monitor;
 		ActorStateCache _actorCache;
 		InventoryCache _inventory;
 		FormListCache _keywords;

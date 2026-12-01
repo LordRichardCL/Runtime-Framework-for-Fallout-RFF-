@@ -18,7 +18,7 @@ The design comes from the project brief (*Fallout 4 Runtime Extension Framework*
 | 4 | Rule engine, data-driven logic | ✅ core + adapter |
 | 5 | Safety net and diagnostics | ✅ core + adapter |
 
-> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 61 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
+> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 68 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
 >
 > The **F4SE adapter** (`src/f4se`) targets [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4) (MIT), pinned as a submodule. One DLL supports both **1.10.163 (OG / downgraded)** and **1.10.984+ (Next-Gen)**. Two checks run on every push:
 >
@@ -55,6 +55,8 @@ What you get:
 | `RFF:Data` | Named Map/Set/List/Queue containers shared across scripts and mods, atomic counters, saved with the game |
 | `RFF:Cache` | `IsInCombat`, `GetLastAttacker`, `GetActorsInCombat`, `GetItemCount`…, all kept up to date by the event bus |
 | `RFF:Rules` | Add rules from Papyrus, evaluate a domain, receive `OnRuntimeRule` callbacks |
+
+**For every mod, with no API adoption:** the opt-in [Papyrus Health Monitor](docs/STABILIZATION.md) (passive stabilization, phase 1). It watches the VM's own statistics and error log, detects stack dumps as they happen, and names the scripts responsible.
 
 - Full event field reference: [docs/EVENTS.md](docs/EVENTS.md)
 - Rule format: [docs/RULES.md](docs/RULES.md)
@@ -160,5 +162,5 @@ papyrus/Source/     RFF:* Papyrus API scripts;  papyrus/Examples/: sample mod sc
 config/             RuntimeFramework.ini (documented defaults)
 data/rules/         example rule files (validated by the test suite)
 tests/  bench/      unit tests (no external deps) and micro-benchmarks
-docs/               architecture, events, rules, testing plan, roadmap
+docs/               architecture, events, rules, stabilization, testing plan, roadmap
 ```

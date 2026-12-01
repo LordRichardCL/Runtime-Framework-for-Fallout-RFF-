@@ -1,0 +1,104 @@
+#pragma once
+// Passive stabilization, phase 1: Papyrus Health Monitor.
+//
+// Read-only observation of the Papyrus VM through its own published events
+// (no hooks): VM statistics (running / suspended stacks) and the VM's error log.
+// It answers "how stressed is the VM right now" and "which scripts are causing
+// trouble", detects stack dumps as they happen, and lets RFF's backpressure react
+// to real VM load. It never changes what any script does. See docs/STABILIZATION.md.
+//
+// Thread-safety: the VM raises its events on its own threads; every method is
+// safe to call concurrently.
+
+#include <cstdint>
+#include <map>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "rff/Safety.h"
+#include "rff/Types.h"
+
+namespace rff
+{
+	struct PapyrusMonitorConfig
+	{
+		std::uint32_t elevatedSuspended{ 100 };  // suspended stacks -> Elevated
+		std::uint32_t criticalSuspended{ 400 };  // suspended stacks -> Critical
+		std::size_t maxTrackedScripts{ 512 };
+	};
+
+	struct VMStatsSnapshot
+	{
+		std::uint32_t running{ 0 };
+		std::uint32_t suspended{ 0 };
+		std::uint32_t pendingMessages{ 0 };
+		std::uint32_t detachedObjects{ 0 };
+		std::uint32_t peakSuspended{ 0 };   // since start / reset
+		float avgSuspended{ 0.0f };         // smoothed
+		std::uint64_t samples{ 0 };
+		std::uint64_t stackDumps{ 0 };
+		std::uint64_t errors{ 0 };
+		std::uint64_t warnings{ 0 };
+		TimePoint lastStackDump{};
+		LoadLevel level{ LoadLevel::Normal };
+	};
+
+	struct ScriptIssue
+	{
+		std::string script;    // e.g. "MyMod:CombatScript"
+		std::string function;  // last function seen in an error, e.g. "OnHit"
+		std::uint64_t errors{ 0 };
+		std::uint64_t warnings{ 0 };
+		std::uint64_t inStackDumps{ 0 };  // times seen on a stack during a dump
+		std::string lastMessage;          // first line of the last error
+		TimePoint lastSeen{};
+	};
+
+	enum class LogSeverity : std::uint8_t
+	{
+		Info,
+		Warning,
+		Error,
+		Fatal
+	};
+
+	class PapyrusMonitor
+	{
+	public:
+		explicit PapyrusMonitor(PapyrusMonitorConfig cfg = {}) : _cfg(cfg) {}
+
+		// From the VM's StatsEvent.
+		void OnStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects,
+			TimePoint now);
+		// From the VM's LogEvent. `message` may span several lines (error + stack).
+		void OnLog(LogSeverity severity, std::string_view message, TimePoint now);
+
+		[[nodiscard]] VMStatsSnapshot Stats() const;
+		[[nodiscard]] LoadLevel Level() const noexcept;
+		// Worst offenders first (errors + warnings + dump appearances).
+		[[nodiscard]] std::vector<ScriptIssue> TopScripts(std::size_t n) const;
+		[[nodiscard]] std::string Report(std::size_t topN = 10) const;
+		// True once if anything noteworthy happened since the last call (for periodic log summaries).
+		bool ConsumeActivity();
+		void Reset();
+
+		// "[Quest (0F012345)].MyMod:MyScript.OnTimer() - ..." -> {"MyMod:MyScript", "OnTimer"}.
+		// Returns every frame found, innermost first.
+		[[nodiscard]] static std::vector<std::pair<std::string, std::string>> ParseStackFrames(std::string_view message);
+		[[nodiscard]] static bool IsStackDumpMessage(std::string_view message) noexcept;
+
+	private:
+		ScriptIssue& Issue(const std::string& script);  // caller holds _mutex
+		void EvictIfNeeded();
+
+		PapyrusMonitorConfig _cfg;
+		mutable std::mutex _mutex;
+		VMStatsSnapshot _stats;
+		std::map<std::string, ScriptIssue> _scripts;  // keyed by lower-case script name
+		bool _activity{ false };
+		bool _inDump{ false };  // following log messages belong to a stack dump
+		TimePoint _dumpUntil{};
+	};
+}

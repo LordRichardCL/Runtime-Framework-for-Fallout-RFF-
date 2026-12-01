@@ -2,7 +2,7 @@
 
 ## Done
 
-- **Core runtime** (engine-agnostic; 61 unit tests; clean under ASan, UBSan and TSan):
+- **Core runtime** (engine-agnostic; 68 unit tests; clean under ASan, UBSan and TSan):
   - event bus, task manager, data store, caches, rule engine (JSON + CSV), safety net, persistence, C API;
   - in-game self-test logic.
 - **F4SE adapter** on [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4), pinned as a submodule:
@@ -30,7 +30,7 @@ Then ship `RuntimeFramework.esl` with the `RFF:Bootstrap` quest and compiled `.p
 ## Planned
 
 - **Slow-handler detection in game:** the core already supports measuring handler time. Wiring it up means passing an `IStackCallbackFunctor` to `DispatchMethodCall` and reporting the elapsed time back. It's currently off because a completion callback per event isn't free.
-- **Passive stabilization for unmodified mods:** the brief's goal of improving existing mods *without* adopting the API. Today RFF helps those mods indirectly: it never adds load of its own, and it gives patch authors rules and caches that replace cloak and polling scripts. The direct version would observe the VM's own event and suspended-stack queues and apply the same backpressure to vanilla events. That requires hooking VM internals through Address Library IDs per runtime version, so it will be a separate, opt-in module with its own compatibility testing against Buffout 4. It won't land in the core.
+- **Passive stabilization for unmodified mods.** Phase 1 (the read-only Papyrus Health Monitor) is implemented; see [STABILIZATION.md](STABILIZATION.md). Phase 2 (active, opt-in mitigation) is designed there. The original plan: the brief's goal of improving existing mods *without* adopting the API. Today RFF helps those mods indirectly: it never adds load of its own, and it gives patch authors rules and caches that replace cloak and polling scripts. The direct version would observe the VM's own event and suspended-stack queues and apply the same backpressure to vanilla events. That requires hooking VM internals through Address Library IDs per runtime version, so it will be a separate, opt-in module with its own compatibility testing against Buffout 4. It won't land in the core.
 - **More engine events:** lock picking, crafting (`TESFurnitureEvent` / workbench), activation, magic effect apply, and perk entry points. Each is one sink plus a row in `EVENTS.md`.
 - **Multiplexer integration:** define the rule-feed contract (origins per merged source, hot reload) once the Multiplexer's data model is fixed. The C API already supports the needed operations.
 - **MCM page:** load level, live counters, and a rule reload button, backed by `GetDiagnostics`.

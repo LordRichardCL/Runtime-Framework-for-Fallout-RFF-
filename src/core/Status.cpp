@@ -28,6 +28,9 @@ namespace rff
 		const auto load = rt.Backpressure().Level();
 		const auto test = rt.LastSelfTest();
 		const bool testFailed = test.total > 0 && test.passed < test.total;
+		const bool monitor = rt.GetConfig().stabilization.enableMonitor;
+		const auto vm = monitor ? rt.Monitor().Stats() : VMStatsSnapshot{};
+		const bool recentDump = monitor && vm.stackDumps > 0 && now - vm.lastStackDump < std::chrono::seconds(60);
 
 		StatusSnapshot s;
 		std::string state;
@@ -37,6 +40,9 @@ namespace rff
 		} else if (load == LoadLevel::Critical) {
 			s.level = HealthLevel::Error;
 			state = "OVERLOADED";
+		} else if (recentDump) {
+			s.level = HealthLevel::Warn;
+			state = "STACK DUMP";
 		} else if (testFailed) {
 			s.level = HealthLevel::Warn;
 			state = "CHECK LOG";
@@ -54,6 +60,12 @@ namespace rff
 		}
 		if (_cfg.showEventRate) {
 			s.text += std::format(" | {} ev/s", static_cast<int>(std::lround(_rate)));
+		}
+		if (monitor && vm.samples > 0) {
+			s.text += std::format(" | VM {}/{}", vm.running, vm.suspended);
+			if (vm.stackDumps > 0) {
+				s.text += std::format(" dumps {}", vm.stackDumps);
+			}
 		}
 		if (_cfg.showLastEvent) {
 			if (const auto last = rt.LastEvent(); !last.name.empty()) {

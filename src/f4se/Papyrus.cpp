@@ -236,6 +236,23 @@ namespace rff::f4se::papyrus
 
 		Str GetLoadLevel(std::monostate) { return Str(LoadLevelName(RT().Backpressure().Level())); }
 		Str GetDiagnostics(std::monostate) { return Str(RT().DiagnosticsReport()); }
+
+		Str GetPapyrusReport(std::monostate)
+		{
+			if (!RT().GetConfig().stabilization.enableMonitor) {
+				return Str("Papyrus monitor is off: set [Stabilization] bEnablePapyrusMonitor = true in RuntimeFramework.ini");
+			}
+			const auto report = RT().Monitor().Report(15);
+			RT().RunOnMainThread([report] {
+				const auto copy = report;  // keep alive while split into views
+				for (auto line : Split(copy, '\n')) {
+					if (!line.empty()) {
+						log::info("Stabilization: {}", line);
+					}
+				}
+			});
+			return Str(report);
+		}
 		void DumpDiagnostics(std::monostate) { RT().LogDiagnostics(); }
 
 		// ================================================================== Tasks
@@ -583,6 +600,7 @@ namespace rff::f4se::papyrus
 		RFF_BIND("RFF:Runtime", "RunSelfTest", RunSelfTestNative);
 		RFF_BIND("RFF:Runtime", "GetLoadLevel", GetLoadLevel);
 		RFF_BIND("RFF:Runtime", "GetDiagnostics", GetDiagnostics);
+		RFF_BIND("RFF:Runtime", "GetPapyrusReport", GetPapyrusReport);
 		RFF_BIND("RFF:Runtime", "DumpDiagnostics", DumpDiagnostics);
 
 		RFF_BIND("RFF:Tasks", "ScanActors", ScanActors);

@@ -54,11 +54,16 @@ namespace rff
 		// Fraction of the configured delivery budget to use right now.
 		[[nodiscard]] float BudgetScale() const noexcept;
 		void ForceLevel(std::optional<LoadLevel> level) noexcept;  // diagnostics / tests
+		// A second load signal (e.g. Papyrus VM suspended stacks). Level() reports
+		// the worse of the pump-latency level and this one.
+		void SetExternalLevel(LoadLevel level) noexcept { _external.store(static_cast<int>(level), std::memory_order_relaxed); }
+		[[nodiscard]] LoadLevel LatencyLevel() const noexcept { return static_cast<LoadLevel>(_level.load(std::memory_order_relaxed)); }
 
 	private:
 		std::atomic<float> _ewmaMs{ 0.0f };
 		std::atomic<int> _level{ 0 };
 		std::atomic<int> _forced{ -1 };
+		std::atomic<int> _external{ 0 };
 		float _elevated;
 		float _critical;
 	};

@@ -180,6 +180,15 @@ namespace rff
 		d.traceEvents = std::string(Trim(ini.GetString("Debug", "sTraceEvents", d.traceEvents)));
 		d.traceMaxPerSecond = Clamped<std::uint32_t>(ini.GetInt("Debug", "iTraceMaxPerSecond", d.traceMaxPerSecond), 1, 10000);
 
+		auto& st = c.stabilization;
+		st.enableMonitor = ini.GetBool("Stabilization", "bEnablePapyrusMonitor", st.enableMonitor);
+		st.elevatedSuspended = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iVMElevatedSuspended", st.elevatedSuspended), 1, 100000);
+		st.criticalSuspended = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iVMCriticalSuspended", st.criticalSuspended),
+			st.elevatedSuspended + 1, 1000000);
+		st.feedBackpressure = ini.GetBool("Stabilization", "bFeedBackpressure", st.feedBackpressure);
+		st.reportIntervalSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iReportIntervalSeconds", st.reportIntervalSeconds), 0, 86400);
+		st.maxLogParsePerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iMaxLogParsePerSecond", st.maxLogParsePerSecond), 1, 100000);
+
 		auto& r = c.rules;
 		r.directory = ini.GetString("Rules", "sDirectory", r.directory);
 		r.autoLoad = ini.GetBool("Rules", "bAutoLoad", r.autoLoad);

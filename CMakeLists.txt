@@ -31,6 +31,7 @@ add_library(rff_core STATIC
 	src/core/CApi.cpp
 	src/core/SelfTest.cpp
 	src/core/Status.cpp
+	src/core/PapyrusMonitor.cpp
 )
 target_include_directories(rff_core PUBLIC include)
 set_target_properties(rff_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -58,6 +59,7 @@ if(RFF_BUILD_TESTS)
 		tests/TestData.cpp
 		tests/TestRules.cpp
 		tests/TestRuntime.cpp
+		tests/TestMonitor.cpp
 	)
 	target_link_libraries(rff_tests PRIVATE rff_core)
 	target_include_directories(rff_tests PRIVATE tests)

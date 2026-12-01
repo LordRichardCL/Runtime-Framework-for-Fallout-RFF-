@@ -29,6 +29,7 @@ add_library(RuntimeFramework SHARED
 	src/f4se/GameActions.cpp
 	src/f4se/Papyrus.cpp
 	src/f4se/Indicator.cpp
+	src/f4se/Stabilization.cpp
 	src/f4se/Version.rc
 )
 target_compile_features(RuntimeFramework PRIVATE cxx_std_23)

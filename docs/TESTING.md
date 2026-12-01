@@ -99,6 +99,16 @@ Compile `papyrus/Examples/RFFExample_CombatTracker.psc` and attach it to a start
   - the queue high-water mark stays well under capacity.
 - Frame time should not change noticeably with RFF installed versus not.
 
+## 5b. Optional: Papyrus Health Monitor (passive stabilization, phase 1)
+
+Once steps 1 and 2 pass, set `[Stabilization] bEnablePapyrusMonitor = true` and play normally for a while. The monitor is read-only; it changes nothing about how scripts run.
+
+- **The indicator** gains `| VM running/suspended`. Suspended stacks that stay high mean the VM is behind; that's where script lag comes from. After a stack dump it shows `STACK DUMP` and a dump count.
+- **`cgf "RFF:Runtime.GetPapyrusReport"`** prints, and logs, the VM load and the scripts causing the most errors and appearing in dumps. Those names tell us which mods are responsible.
+- **The log** gets a `Stabilization:` summary whenever something happened.
+
+This data is what phase 2 (active mitigation, see `STABILIZATION.md`) will be designed from. Please include the report in your feedback.
+
 ## 6. What to send back
 
 - `RuntimeFramework.log` (whole file);

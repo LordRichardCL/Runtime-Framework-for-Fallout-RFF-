@@ -93,7 +93,10 @@ namespace rff
 	LoadLevel BackpressureMonitor::Level() const noexcept
 	{
 		const int forced = _forced.load(std::memory_order_relaxed);
-		return static_cast<LoadLevel>(forced >= 0 ? forced : _level.load(std::memory_order_relaxed));
+		if (forced >= 0) {
+			return static_cast<LoadLevel>(forced);
+		}
+		return static_cast<LoadLevel>(std::max(_level.load(std::memory_order_relaxed), _external.load(std::memory_order_relaxed)));
 	}
 
 	float BackpressureMonitor::SmoothedLatencyMs() const noexcept { return _ewmaMs.load(std::memory_order_relaxed); }

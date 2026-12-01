@@ -18,7 +18,8 @@ namespace rff
 	}
 
 	Runtime::Runtime(Config config) :
-		_config(std::move(config))
+		_config(std::move(config)),
+		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended })
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
 		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);
@@ -66,8 +67,18 @@ namespace rff
 				log::debug("Runtime: expired {} unreleased task results", n);
 			}
 			static int ticks = 0;
-			if (_config.general.enableProfiling && ++ticks % 6 == 0) {
+			++ticks;
+			if (_config.general.enableProfiling && ticks % 6 == 0) {
 				LogDiagnostics();
+			}
+			const auto every = _config.stabilization.reportIntervalSeconds / 10;
+			if (_config.stabilization.enableMonitor && every > 0 && ticks % static_cast<int>(every) == 0 && _monitor.ConsumeActivity()) {
+				const auto report = _monitor.Report();
+				for (auto line : Split(report, '\n')) {
+					if (!line.empty()) {
+						log::info("Stabilization: {}", line);
+					}
+				}
 			}
 		}, TaskPriority::Low);
 		log::info("Runtime: started");
@@ -345,6 +356,31 @@ namespace rff
 			return {};
 		}
 		return _keywords.GetOrLoad(form, [this](FormID id) { return _services.world->GetKeywords(id); });
+	}
+
+	// ================================================= passive stabilization
+
+	void Runtime::OnVMStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects)
+	{
+		const auto before = _monitor.Level();
+		_monitor.OnStats(running, suspended, pendingMessages, detachedObjects, Clock::now());
+		const auto after = _monitor.Level();
+		if (_config.stabilization.feedBackpressure) {
+			_backpressure->SetExternalLevel(after);
+		}
+		if (after != before) {
+			log::info("Stabilization: Papyrus VM load {} -> {} ({} suspended stacks)", LoadLevelName(before), LoadLevelName(after), suspended);
+		}
+	}
+
+	void Runtime::OnVMLog(LogSeverity severity, std::string_view message)
+	{
+		const auto dumps = _monitor.Stats().stackDumps;
+		_monitor.OnLog(severity, message, Clock::now());
+		if (_monitor.Stats().stackDumps != dumps) {
+			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); offending scripts are summarized "
+					  "in the next Stabilization report", _monitor.Stats().suspended);
+		}
 	}
 
 	// ================================================================ events
@@ -650,6 +686,9 @@ namespace rff
 		s += std::format("rules: {} active, {} overrides, trigger runs {}, trigger throttled {}\n", _rules.Count(), _rules.OverrideCount(),
 			_triggerRuns.load(), _triggerThrottled.load());
 		s += _profiler.Report();
+		if (_config.stabilization.enableMonitor) {
+			s += _monitor.Report();
+		}
 		return s;
 	}
 

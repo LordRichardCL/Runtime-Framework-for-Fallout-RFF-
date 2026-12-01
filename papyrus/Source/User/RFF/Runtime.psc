@@ -95,6 +95,9 @@ string Function GetLoadLevel() native global
 string Function GetDiagnostics() native global
 ; Writes the report to Documents/My Games/Fallout4/F4SE/RuntimeFramework.log
 Function DumpDiagnostics() native global
+; Papyrus Health Monitor ([Stabilization] bEnablePapyrusMonitor): VM load, stack dumps and the
+; scripts causing the most errors. Also written to the log.  Console: cgf "RFF:Runtime.GetPapyrusReport"
+string Function GetPapyrusReport() native global
 ; Checks every subsystem against the live game; PASS/FAIL lines go to the log and a summary to
 ; the HUD about a second later. From the console:  cgf "RFF:Runtime.RunSelfTest"
 string Function RunSelfTest() native global
