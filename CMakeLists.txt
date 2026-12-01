@@ -59,7 +59,11 @@ if(RFF_BUILD_TESTS)
 	)
 	target_link_libraries(rff_tests PRIVATE rff_core)
 	target_include_directories(rff_tests PRIVATE tests)
+	target_compile_definitions(rff_tests PRIVATE RFF_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 	add_test(NAME rff_tests COMMAND rff_tests)
+
+	add_executable(rff_bench bench/Bench.cpp)
+	target_link_libraries(rff_bench PRIVATE rff_core)
 endif()
 
 # ---------------------------------------------------------------------------

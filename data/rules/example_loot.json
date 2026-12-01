@@ -1,0 +1,51 @@
+// Example rule file. Copy into Data/F4SE/Plugins/RuntimeFramework/Rules/ to use.
+// "plugin" attributes every rule to a plugin: rules are skipped if it isn't loaded,
+// and when two files define the same rule id, the later-loading plugin wins.
+{
+	"plugin": "Fallout4.esm",
+	"rules": [
+		{
+			// Raiders of level 10+ drop extra 10mm ammo when they die.
+			"id": "example.loot.raider_ammo",
+			"trigger": "Death",
+			"priority": 10,
+			"when": [
+				{ "fact": "subject.level", "op": ">=", "value": 10 },
+				{ "fact": "subject.factions", "op": "contains", "value": "Fallout4.esm|0x0001CBED" }
+			],
+			"chance": 0.5,
+			"then": [
+				{ "action": "AddItem", "form": "Fallout4.esm|0x0001F276", "count": 24 },
+				{ "action": "AddData", "namespace": "RFFExamples", "map": "Stats", "key": "raiderBonusDrops" }
+			]
+		},
+		{
+			// At night, notify the player when they kill something hostile.
+			"id": "example.night.kill_notice",
+			"trigger": "Death",
+			"when": {
+				"all": [
+					{ "fact": "other.isPlayer", "op": "==", "value": true },
+					{ "any": [
+						{ "fact": "world.hour", "op": ">=", "value": 21 },
+						{ "fact": "world.hour", "op": "<", "value": 5 }
+					] }
+				]
+			},
+			"then": [ { "action": "Notify", "text": "A kill under the stars." } ]
+		},
+		{
+			// A domain rule: evaluated when a script calls RFF:Rules.EvaluateRules("encounter", ...)
+			// and forwarded to scripts registered with RegisterForRuleCallbacks(self, "encounter").
+			"id": "example.encounter.robot_ambush",
+			"domain": "encounter",
+			"priority": 50,
+			"exclusive": true,
+			"when": [
+				{ "fact": "player.level", "op": ">=", "value": 15 },
+				{ "fact": "world.interior", "op": "==", "value": false }
+			],
+			"then": [ { "action": "Callback", "tag": "robot_ambush", "count": 3 } ]
+		}
+	]
+}

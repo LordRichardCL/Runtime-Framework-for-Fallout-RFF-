@@ -314,3 +314,57 @@ TEST_CASE("AuxStore: handles expire when their slot is reused")
 	CHECK(!aux.Get(h1, "damage"));
 	CHECK(!aux.IsValid(0));
 }
+
+TEST_CASE("EventBus: skipped deliveries (unbound receivers) never quarantine")
+{
+	Config c;
+	c.safety.quarantineAfterFailures = 2;
+	Bus b(c);
+	struct SkipSink : IPapyrusSink
+	{
+		int calls = 0;
+		DeliveryResult Deliver(const Delivery&) override
+		{
+			++calls;
+			return DeliveryResult::Skipped;
+		}
+	} sink;
+	b.bus.Subscribe(R(1), EventType::Hit);
+	for (int i = 0; i < 10; ++i) {
+		b.bus.Publish(Ev(EventType::Hit, 1, 2 + i));
+	}
+	b.bus.DispatchOnce();
+	b.bus.Pump(sink);
+	b.bus.DispatchOnce();
+	CHECK_EQ(sink.calls, 10);
+	CHECK_EQ(b.bus.SubscriptionCount(), 1u);
+	CHECK_EQ(b.bus.GetStats().quarantined, 0u);
+}
+
+TEST_CASE("EventBus: receivers are (handle, script) — scripts on one object are independent")
+{
+	Bus b;
+	FakeSink sink;
+	const Receiver a{ 42, ScriptNames::Intern("ModA:Tracker") };
+	const Receiver c{ 42, ScriptNames::Intern("ModB:Other") };
+	CHECK(a.script != c.script);
+	CHECK_EQ(ScriptNames::Intern("moda:tracker"), a.script);
+	CHECK(ScriptNames::Name(a.script) == "ModA:Tracker");
+	b.bus.Subscribe(a, EventType::Hit);
+	b.bus.Subscribe(c, EventType::Hit);
+	CHECK_EQ(b.bus.UnsubscribeAll(a), 1u);
+	b.bus.Publish(Ev(EventType::Hit, 1, 2));
+	b.bus.DispatchOnce();
+	b.bus.Pump(sink);
+	CHECK_EQ(sink.Snapshot().size(), 1u);
+	CHECK(sink.Snapshot()[0].receiver == c);
+
+	// Script names persist by name, not by process-local id.
+	BinaryWriter w;
+	b.bus.Serialize(w);
+	const auto bytes = w.Take();
+	Bus loaded;
+	BinaryReader r(bytes);
+	CHECK(loaded.bus.Deserialize(r, nullptr));
+	CHECK(ScriptNames::Name(loaded.bus.ListSubscriptions().at(0).receiver.script) == "ModB:Other");
+}

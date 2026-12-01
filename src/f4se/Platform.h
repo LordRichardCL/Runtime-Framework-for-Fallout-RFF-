@@ -1,0 +1,57 @@
+#pragma once
+// F4SE implementations of the core's platform interfaces.
+
+#include "rff/Platform.h"
+
+namespace rff::f4se
+{
+	// Global runtime instance owned by the plugin.
+	Runtime& GetRuntime();
+	bool HasRuntime();
+
+	class TaskScheduler final : public IMainThreadScheduler
+	{
+	public:
+		void Post(std::function<void()> fn) override;
+	};
+
+	class PapyrusSink final : public IPapyrusSink
+	{
+	public:
+		DeliveryResult Deliver(const Delivery& d) override;
+	};
+
+	class FormResolver final : public IFormResolver
+	{
+	public:
+		std::optional<FormID> Resolve(std::string_view plugin, std::uint32_t localID) const override;
+		std::optional<std::int32_t> LoadOrderOf(std::string_view plugin) const override;
+		std::optional<FormID> ResolveEditorID(std::string_view edid) const override;
+	};
+
+	class WorldProvider final : public IWorldProvider
+	{
+	public:
+		std::vector<ActorSnapshot> CaptureLoadedActors() override;
+		std::optional<ActorSnapshot> CaptureActor(FormID ref) override;
+		std::vector<FormID> GetKeywords(FormID form) override;
+		std::vector<std::pair<FormID, std::int32_t>> GetInventory(FormID container) override;
+		void CaptureWorldFacts(FactSet& out) override;
+	};
+
+	// Engine helpers shared by the adapter.
+	template <class T = RE::TESForm>
+	T* LookupForm(FormID id)
+	{
+		auto* form = id ? RE::TESForm::GetFormByID(id) : nullptr;
+		if constexpr (std::is_same_v<T, RE::TESForm>) {
+			return form;
+		} else {
+			return form ? form->As<T>() : nullptr;
+		}
+	}
+
+	inline FormID IdOf(const RE::TESForm* f) { return f ? f->GetFormID() : 0; }
+
+	bool FillActorSnapshot(RE::Actor* actor, RE::Actor* player, ActorSnapshot& out);
+}

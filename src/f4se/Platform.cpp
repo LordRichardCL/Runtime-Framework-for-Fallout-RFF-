@@ -1,0 +1,287 @@
+#include "Platform.h"
+
+namespace rff::f4se
+{
+	// ================================================================ scheduler
+
+	void TaskScheduler::Post(std::function<void()> fn)
+	{
+		if (auto* tasks = F4SE::GetTaskInterface()) {
+			tasks->AddTask(std::move(fn));  // runs on the main thread next frame
+		}
+	}
+
+	// ============================================================ Papyrus sink
+
+	namespace
+	{
+		RE::BSScript::IVirtualMachine* VM()
+		{
+			auto* game = RE::GameVM::GetSingleton();
+			return game ? game->GetVM().get() : nullptr;  // RE-CHECK: GameVM accessor
+		}
+
+		// Papyrus Form argument from a FormID (None if it no longer exists).
+		RE::TESForm* F(FormID id) { return LookupForm(id); }
+
+		// Interned script name -> BSFixedString, cached (BSFixedString construction hashes).
+		const RE::BSFixedString& ScriptName(std::uint32_t id)
+		{
+			static std::mutex mutex;
+			static std::unordered_map<std::uint32_t, RE::BSFixedString> cache;
+			std::lock_guard lock(mutex);
+			auto it = cache.find(id);
+			if (it == cache.end()) {
+				it = cache.emplace(id, RE::BSFixedString(ScriptNames::Name(id))).first;
+			}
+			return it->second;
+		}
+	}
+
+	DeliveryResult PapyrusSink::Deliver(const Delivery& d)
+	{
+		auto* vm = VM();
+		if (!vm) {
+			return DeliveryResult::Failed;
+		}
+		auto& policy = vm->GetObjectHandlePolicy();
+
+		// Distinguish "object deleted" from "object exists but is not bound right now".
+		// The low 32 bits of a form handle are the FormID.  RE-CHECK: handle layout
+		const auto formID = static_cast<FormID>(d.receiver.handle & 0xFFFFFFFFull);
+		if (!policy.IsHandleObjectAvailable(d.receiver.handle)) {
+			return LookupForm(formID) ? DeliveryResult::Skipped : DeliveryResult::ReceiverGone;
+		}
+
+		const auto& script = ScriptName(d.receiver.script);
+		bool ok = false;
+		// RE-CHECK: the variadic DispatchMethodCall helper packs arguments into
+		// BSScrapArray<Variable>; the callback may be null.
+		switch (d.kind) {
+		case DeliveryKind::Event:
+			{
+				const auto type = d.event.type == EventType::Custom ? d.tag : std::string(EventTypeName(d.event.type));
+				ok = vm->DispatchMethodCall(d.receiver.handle, script, "OnRuntimeEvent"sv, nullptr,
+					RE::BSFixedString(type), F(d.event.source), F(d.event.target), F(d.event.object),
+					d.event.value, d.event.count, static_cast<std::int32_t>(d.event.aux));
+				break;
+			}
+		case DeliveryKind::TaskComplete:
+			ok = vm->DispatchMethodCall(d.receiver.handle, script, "OnRuntimeTaskComplete"sv, nullptr, d.id, d.result);
+			break;
+		case DeliveryKind::Timer:
+			ok = vm->DispatchMethodCall(d.receiver.handle, script, "OnRuntimeTimer"sv, nullptr, d.id);
+			break;
+		case DeliveryKind::Rule:
+			ok = vm->DispatchMethodCall(d.receiver.handle, script, "OnRuntimeRule"sv, nullptr,
+				RE::BSFixedString(d.tag), F(d.event.source), F(d.event.target), d.event.value, d.event.count);
+			break;
+		}
+		return ok ? DeliveryResult::Ok : DeliveryResult::Failed;
+	}
+
+	// =========================================================== form resolver
+
+	namespace
+	{
+		const RE::TESFile* FindPlugin(std::string_view name)
+		{
+			auto* dh = RE::TESDataHandler::GetSingleton();
+			return dh ? dh->LookupModByName(name) : nullptr;  // RE-CHECK
+		}
+
+		bool IsLight(const RE::TESFile* file)
+		{
+			return file->IsLight();  // RE-CHECK: OG (1.10.163) supports ESL via smallFileCompileIndex
+		}
+	}
+
+	std::optional<FormID> FormResolver::Resolve(std::string_view plugin, std::uint32_t localID) const
+	{
+		const auto* file = FindPlugin(plugin);
+		if (!file || file->GetCompileIndex() == 0xFF) {
+			return std::nullopt;
+		}
+		FormID id;
+		if (IsLight(file)) {
+			id = 0xFE000000u | (static_cast<FormID>(file->GetSmallFileCompileIndex()) << 12) | (localID & 0xFFF);
+		} else {
+			id = (static_cast<FormID>(file->GetCompileIndex()) << 24) | (localID & 0xFFFFFF);
+		}
+		return LookupForm(id) ? std::optional<FormID>(id) : std::nullopt;
+	}
+
+	std::optional<std::int32_t> FormResolver::LoadOrderOf(std::string_view plugin) const
+	{
+		const auto* file = FindPlugin(plugin);
+		if (!file || file->GetCompileIndex() == 0xFF) {
+			return std::nullopt;
+		}
+		// Light plugins sort after every full plugin, in their own order.
+		return IsLight(file) ? 0x100 + static_cast<std::int32_t>(file->GetSmallFileCompileIndex())
+		                     : static_cast<std::int32_t>(file->GetCompileIndex());
+	}
+
+	std::optional<FormID> FormResolver::ResolveEditorID(std::string_view edid) const
+	{
+		// Fallout 4 only retains editor IDs for some form types at runtime.
+		auto* form = RE::TESForm::GetFormByEditorID(RE::BSFixedString(edid));  // RE-CHECK
+		return form ? std::optional<FormID>(form->GetFormID()) : std::nullopt;
+	}
+
+	// ========================================================== world provider
+
+	namespace
+	{
+		void CollectKeywords(RE::TESForm* form, std::vector<FormID>& out)
+		{
+			if (!form) {
+				return;
+			}
+			if (auto* kwForm = form->As<RE::BGSKeywordForm>()) {  // RE-CHECK: keyword form layout
+				for (std::uint32_t i = 0; i < kwForm->numKeywords; ++i) {
+					if (auto* kw = kwForm->keywords[i]) {
+						out.push_back(kw->GetFormID());
+					}
+				}
+			}
+		}
+
+		float Distance(const RE::NiPoint3& a, const RE::NiPoint3& b)
+		{
+			const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+			return std::sqrt(dx * dx + dy * dy + dz * dz);
+		}
+	}
+
+	bool FillActorSnapshot(RE::Actor* actor, RE::Actor* player, ActorSnapshot& out)
+	{
+		if (!actor) {
+			return false;
+		}
+		out.ref = actor->GetFormID();
+		auto* base = actor->GetNPC();  // RE-CHECK
+		out.base = IdOf(base);
+		out.race = IdOf(actor->race);
+		out.cell = IdOf(actor->parentCell);
+		const auto pos = actor->GetPosition();
+		out.x = pos.x;
+		out.y = pos.y;
+		out.z = pos.z;
+		out.isPlayer = actor == player;
+		out.distanceToPlayer = player ? Distance(pos, player->GetPosition()) : 0.0f;
+		out.level = actor->GetLevel();
+		out.dead = actor->IsDead(true);
+		out.inCombat = actor->IsInCombat();
+		out.hostileToPlayer = player && actor != player && actor->GetHostileToActor(player);  // RE-CHECK
+		if (const auto* avs = RE::ActorValue::GetSingleton(); avs && avs->health) {
+			const float base_ = actor->GetPermanentActorValue(*avs->health);
+			const float cur = actor->GetActorValue(*avs->health);
+			out.healthPct = base_ > 0.0f ? std::clamp(cur / base_, 0.0f, 1.0f) : 0.0f;
+		}
+		out.keywords.clear();
+		CollectKeywords(base, out.keywords);
+		CollectKeywords(actor->race, out.keywords);
+		std::sort(out.keywords.begin(), out.keywords.end());
+		out.keywords.erase(std::unique(out.keywords.begin(), out.keywords.end()), out.keywords.end());
+		out.factions.clear();
+		if (base) {
+			for (const auto& rank : base->factions) {  // RE-CHECK: TESActorBaseData::factions
+				if (rank.faction) {
+					out.factions.push_back(rank.faction->GetFormID());
+				}
+			}
+			std::sort(out.factions.begin(), out.factions.end());
+		}
+		return true;
+	}
+
+	std::vector<ActorSnapshot> WorldProvider::CaptureLoadedActors()
+	{
+		std::vector<ActorSnapshot> out;
+		auto* lists = RE::ProcessLists::GetSingleton();
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!lists) {
+			return out;
+		}
+		out.reserve(lists->highActorHandles.size() + 1);
+		for (auto& handle : lists->highActorHandles) {  // RE-CHECK
+			if (auto actor = handle.get()) {
+				ActorSnapshot s;
+				if (FillActorSnapshot(actor.get(), player, s)) {
+					out.push_back(std::move(s));
+				}
+			}
+		}
+		return out;
+	}
+
+	std::optional<ActorSnapshot> WorldProvider::CaptureActor(FormID ref)
+	{
+		auto* actor = LookupForm<RE::Actor>(ref);
+		ActorSnapshot s;
+		if (!FillActorSnapshot(actor, RE::PlayerCharacter::GetSingleton(), s)) {
+			return std::nullopt;
+		}
+		return s;
+	}
+
+	std::vector<FormID> WorldProvider::GetKeywords(FormID id)
+	{
+		std::vector<FormID> out;
+		auto* form = LookupForm(id);
+		if (auto* ref = form ? form->As<RE::TESObjectREFR>() : nullptr) {
+			CollectKeywords(ref->GetObjectReference(), out);  // RE-CHECK: base object accessor
+		} else {
+			CollectKeywords(form, out);
+		}
+		return out;
+	}
+
+	std::vector<std::pair<FormID, std::int32_t>> WorldProvider::GetInventory(FormID container)
+	{
+		std::vector<std::pair<FormID, std::int32_t>> out;
+		auto* ref = LookupForm<RE::TESObjectREFR>(container);
+		if (!ref || !ref->inventoryList) {
+			return out;
+		}
+		// RE-CHECK: BGSInventoryList item/stack layout
+		const RE::BSAutoReadLock lock{ ref->inventoryList->rwLock };
+		for (const auto& item : ref->inventoryList->data) {
+			std::int32_t count = 0;
+			for (auto* stack = item.stackData.get(); stack; stack = stack->nextStack.get()) {
+				count += static_cast<std::int32_t>(stack->count);
+			}
+			if (item.object && count > 0) {
+				out.emplace_back(item.object->GetFormID(), count);
+			}
+		}
+		return out;
+	}
+
+	void WorldProvider::CaptureWorldFacts(FactSet& out)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (player) {
+			out.Set("player.ref", FormRef{ player->GetFormID() });
+			out.Set("player.level", static_cast<std::int32_t>(player->GetLevel()));
+			out.Set("world.cell", FormRef{ IdOf(player->parentCell) });
+			out.Set("world.interior", player->parentCell && player->parentCell->IsInterior());
+			if (auto* loc = player->GetCurrentLocation()) {  // RE-CHECK
+				out.Set("world.location", FormRef{ loc->GetFormID() });
+				std::vector<FormID> kws;
+				CollectKeywords(loc, kws);
+				for (auto k : kws) {
+					out.Add("world.location.keywords", FormRef{ k });
+				}
+			}
+		}
+		if (auto* sky = RE::Sky::GetSingleton()) {  // RE-CHECK
+			out.Set("world.weather", FormRef{ IdOf(sky->currentWeather) });
+		}
+		if (auto* cal = RE::Calendar::GetSingleton()) {  // RE-CHECK
+			out.Set("world.hour", cal->GetHoursPassed() - 24.0f * std::floor(cal->GetHoursPassed() / 24.0f));
+			out.Set("world.day", static_cast<std::int32_t>(cal->GetDaysPassed()));
+		}
+	}
+}

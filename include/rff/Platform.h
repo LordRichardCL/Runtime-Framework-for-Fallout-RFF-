@@ -39,8 +39,9 @@ namespace rff
 	enum class DeliveryResult : std::uint8_t
 	{
 		Ok,
-		ReceiverGone,  // handle no longer resolves (object deleted / unloaded for good)
-		Failed,        // transient failure; counts toward quarantine
+		ReceiverGone,  // object no longer exists: subscription is removed
+		Skipped,       // receiver exists but isn't bound right now (e.g. unloaded ref): not a failure
+		Failed,        // dispatch failed; counts toward quarantine
 	};
 
 	// Delivers events into the Papyrus VM. Called on the main thread only.

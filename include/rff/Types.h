@@ -23,11 +23,21 @@ namespace rff
 
 	inline constexpr VMHandle kInvalidVMHandle = 0xFFFF00000000ull;  // engine's "none" handle
 
-	// A Papyrus receiver: an object handle plus the VM type it was registered as.
+	// Process-wide intern table for Papyrus script names. Ids are stable for the
+	// lifetime of the process only; persist names, not ids.
+	namespace ScriptNames
+	{
+		[[nodiscard]] std::uint32_t Intern(std::string_view name);  // 0 for empty
+		[[nodiscard]] std::string Name(std::uint32_t id);
+	}
+
+	// A Papyrus receiver: an object handle plus the script (by interned name)
+	// whose methods receive callbacks. The VM routes method calls by
+	// (handle, script name), so both are needed.
 	struct Receiver
 	{
 		VMHandle handle{ kInvalidVMHandle };
-		std::uint32_t vmType{ 0 };
+		std::uint32_t script{ 0 };  // ScriptNames id
 
 		[[nodiscard]] bool Valid() const noexcept { return handle != kInvalidVMHandle; }
 		friend bool operator==(const Receiver&, const Receiver&) = default;

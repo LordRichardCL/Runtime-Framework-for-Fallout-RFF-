@@ -1,0 +1,94 @@
+Scriptname RFF:Runtime Native Hidden
+{Runtime Framework for Fallout 4 - core API: version, event bus, timers, watches, diagnostics.
+
+ RECEIVING EVENTS
+ Any script (Quest, ReferenceAlias, ObjectReference, ActiveMagicEffect...) can receive
+ events. Register it, then define the callback FUNCTION (not Event) on that script:
+
+   Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form akObject, \
+                           float afValue, int aiCount, int aiAux)
+   EndFunction
+
+ Field meaning per event type is listed in docs/EVENTS.md. aiAux is a handle to extra
+ detail (e.g. projectile on Hit) readable with GetAuxFloat/GetAuxForm/... for a short time.
+
+ Callbacks for other features (define only the ones you use):
+   Function OnRuntimeTimer(int aiTimerID)
+   Function OnRuntimeTaskComplete(int aiTaskID, int aiResult)          ; see RFF:Tasks
+   Function OnRuntimeRule(string asTag, Form akSubject, Form akOther, float afValue, int aiCount) ; see RFF:Rules
+
+ Registrations and RFF:Data containers are saved with the game. Timers and watches are
+ not: re-arm them when you receive the named event "RFF_GameLoaded".}
+
+; ----------------------------------------------------------------------------- info
+
+; Runtime version as MMmmpp (0.5.0 -> 500). 0 means the plugin is not installed.
+int Function GetVersion() native global
+; Papyrus API contract version. Bumped only on breaking changes.
+int Function GetApiVersion() native global
+; True once game data is loaded and the runtime is fully initialized.
+bool Function IsReady() native global
+
+; True if RFF is installed and at least the given version (MMmmpp).
+bool Function IsInstalled(int aiMinVersion = 0) global
+	return GetVersion() >= aiMinVersion && GetVersion() > 0
+EndFunction
+
+; ------------------------------------------------------------------------- event bus
+
+; Event types: Hit, Death, EnterCombat, LeaveCombat, ItemAdded, ItemRemoved, Equip, Unequip,
+; ActorCreated, ActorLoaded, ActorUnloaded, ActorValueChange, CellEnter, CellLeave,
+; LocationChange, WeatherChange, QuestStageSet, GlobalChanged.
+; "On" prefixes and aliases ("OnHit", "CombatHit") are accepted.
+; Registering twice is harmless. Returns false for unknown event types.
+bool Function RegisterForEvent(ScriptObject akReceiver, string asEventType) native global
+
+; Only deliver events whose source/target/object match (None = any).
+bool Function RegisterForEventFiltered(ScriptObject akReceiver, string asEventType, Form akSource = None, Form akTarget = None, Form akObject = None) native global
+
+; Receive mod-defined events posted with PostEvent (asName = "" receives all of them).
+bool Function RegisterForNamedEvent(ScriptObject akReceiver, string asName) native global
+
+bool Function UnregisterForEvent(ScriptObject akReceiver, string asEventType) native global
+bool Function UnregisterForNamedEvent(ScriptObject akReceiver, string asName) native global
+; Removes every event registration of this receiver. Returns how many were removed.
+int Function UnregisterForAllEvents(ScriptObject akReceiver) native global
+
+; Publish a mod-defined event. Delivered as OnRuntimeEvent(asName, ...) to receivers of
+; RegisterForNamedEvent, ordered with all other events, rate-limited like everything else.
+bool Function PostEvent(string asName, Form akSource = None, Form akTarget = None, Form akObject = None, float afValue = 0.0, int aiCount = 0) native global
+
+; Extra event detail (aiAux of OnRuntimeEvent). Valid until the aux ring wraps (~8192 events).
+float Function GetAuxFloat(int aiAux, string asKey, float afDefault = 0.0) native global
+int Function GetAuxInt(int aiAux, string asKey, int aiDefault = 0) native global
+Form Function GetAuxForm(int aiAux, string asKey) native global
+string Function GetAuxString(int aiAux, string asKey, string asDefault = "") native global
+
+; --------------------------------------------------------------------------- timers
+; Real-time timers independent of script frame budget. Re-starting an id replaces it.
+; Delivered as OnRuntimeTimer(aiTimerID). Not saved: re-arm on "RFF_GameLoaded".
+
+bool Function StartRuntimeTimer(ScriptObject akReceiver, float afSeconds, int aiTimerID = 0) native global
+bool Function StartRuntimePeriodicTimer(ScriptObject akReceiver, float afInterval, int aiTimerID = 0) native global
+bool Function CancelRuntimeTimer(ScriptObject akReceiver, int aiTimerID = 0) native global
+int Function CancelAllRuntimeTimers(ScriptObject akReceiver) native global
+
+; --------------------------------------------------------------------------- watches
+; Turn state without engine events into events (sampled 10x per second on the main thread).
+
+; Fires ActorValueChange (source = actor, object = AV, value = delta, count = new value rounded)
+; when the value moved by at least afThreshold.
+bool Function WatchActorValue(Actor akActor, ActorValue akAV, float afThreshold = 1.0) native global
+bool Function UnwatchActorValue(Actor akActor, ActorValue akAV) native global
+; Fires GlobalChanged (object = global, value = delta, count = new value rounded).
+bool Function WatchGlobal(GlobalVariable akGlobal) native global
+bool Function UnwatchGlobal(GlobalVariable akGlobal) native global
+
+; ----------------------------------------------------------------------- diagnostics
+
+; "Normal", "Elevated" or "Critical": how busy the main thread / VM currently is.
+string Function GetLoadLevel() native global
+; Multi-line report: queues, throttling, drops, task and cache stats.
+string Function GetDiagnostics() native global
+; Writes the report to Documents/My Games/Fallout4/F4SE/RuntimeFramework.log
+Function DumpDiagnostics() native global

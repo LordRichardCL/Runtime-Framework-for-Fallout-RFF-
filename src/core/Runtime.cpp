@@ -14,7 +14,7 @@ namespace rff
 		constexpr float kTriggerRatePerType = 60.0f;  // rule trigger evaluations / second / event type
 		constexpr float kTriggerBurst = 120.0f;
 
-		std::uint64_t TimerKey(VMHandle h) { return h; }
+		std::pair<VMHandle, std::uint32_t> TimerKey(const Receiver& r) { return { r.handle, r.script }; }
 	}
 
 	Runtime::Runtime(Config config) :
@@ -145,7 +145,7 @@ namespace rff
 
 	// ============================================================ main thread
 
-	void Runtime::PostMain(std::function<void()> fn)
+	void Runtime::RunOnMainThread(std::function<void()> fn)
 	{
 		{
 			std::lock_guard lock(_mainMutex);
@@ -204,7 +204,7 @@ namespace rff
 			_triggerThrottled.fetch_add(1, std::memory_order_relaxed);
 			return;
 		}
-		PostMain([this, e] {
+		RunOnMainThread([this, e] {
 			const FormID subject = e.target ? e.target : e.source;
 			const FormID other = e.target ? e.source : e.target;
 			auto facts = GatherFacts(subject, other, &e);
@@ -299,7 +299,7 @@ namespace rff
 		auto fire = [this, r, timerId, periodic](TaskContext&) {
 			if (!periodic) {
 				std::lock_guard lock(_timerMutex);
-				if (auto it = _timers.find(TimerKey(r.handle)); it != _timers.end()) {
+				if (auto it = _timers.find(TimerKey(r)); it != _timers.end()) {
 					it->second.erase(timerId);
 				}
 			}
@@ -310,7 +310,7 @@ namespace rff
 			_bus->EnqueueDirect(std::move(d));
 		};
 		std::lock_guard lock(_timerMutex);
-		auto& slot = _timers[TimerKey(r.handle)];
+		auto& slot = _timers[TimerKey(r)];
 		if (auto it = slot.find(timerId); it != slot.end()) {
 			_tasks->Cancel(it->second);
 		}
@@ -321,7 +321,7 @@ namespace rff
 	bool Runtime::CancelTimer(Receiver r, std::int32_t timerId)
 	{
 		std::lock_guard lock(_timerMutex);
-		auto it = _timers.find(TimerKey(r.handle));
+		auto it = _timers.find(TimerKey(r));
 		if (it == _timers.end()) {
 			return false;
 		}
@@ -337,7 +337,7 @@ namespace rff
 	std::size_t Runtime::CancelTimersFor(Receiver r)
 	{
 		std::lock_guard lock(_timerMutex);
-		auto it = _timers.find(TimerKey(r.handle));
+		auto it = _timers.find(TimerKey(r));
 		if (it == _timers.end()) {
 			return 0;
 		}
@@ -357,7 +357,7 @@ namespace rff
 		// Reserve an id now so Papyrus can match the callback; the real work hops
 		// main thread (snapshot) -> worker (filter/sort) -> pump (callback).
 		const TaskId id = _tasks->ReserveId();
-		PostMain([this, r, opts, id] {
+		RunOnMainThread([this, r, opts, id] {
 			auto snapshot = std::make_shared<std::vector<ActorSnapshot>>(_services.world->CaptureLoadedActors());
 			_tasks->Submit([this, r, opts, id, snapshot](TaskContext& ctx) {
 				std::vector<const ActorSnapshot*> hits;
@@ -400,7 +400,7 @@ namespace rff
 	TaskId Runtime::FilterByKeywordAsync(Receiver r, std::vector<FormID> forms, FormID keyword, bool keepMatches)
 	{
 		const TaskId id = _tasks->ReserveId();
-		PostMain([this, r, forms = std::move(forms), keyword, keepMatches, id]() mutable {
+		RunOnMainThread([this, r, forms = std::move(forms), keyword, keepMatches, id]() mutable {
 			// Warm the keyword cache on the main thread; the worker only reads it.
 			for (auto f : forms) {
 				KeywordsOf(f);
@@ -422,7 +422,7 @@ namespace rff
 	TaskId Runtime::EvaluateRulesAsync(Receiver r, std::string domain, FormID subject, FormID other, bool execute)
 	{
 		const TaskId id = _tasks->ReserveId();
-		PostMain([this, r, domain = std::move(domain), subject, other, execute, id] {
+		RunOnMainThread([this, r, domain = std::move(domain), subject, other, execute, id] {
 			auto facts = std::make_shared<FactSet>(GatherFacts(subject, other, nullptr));
 			_tasks->Submit([this, r, domain, subject, other, execute, id, facts](TaskContext&) {
 				auto matched = _rules.Evaluate(domain, *facts);
@@ -431,7 +431,7 @@ namespace rff
 					ids.emplace_back(m->id);
 				}
 				if (execute && !matched.empty()) {
-					PostMain([this, matched = std::move(matched), facts, subject, other] {
+					RunOnMainThread([this, matched = std::move(matched), facts, subject, other] {
 						_rules.Execute(matched, *facts, _actions, subject, other);
 					});
 				}
@@ -603,7 +603,7 @@ namespace rff
 					for (const auto& r : list) {
 						w.Str(d);
 						w.U64(r.handle);
-						w.U32(r.vmType);
+						w.Str(ScriptNames::Name(r.script));
 					}
 				}
 				break;
@@ -634,11 +634,12 @@ namespace rff
 					return false;
 				}
 				for (std::uint32_t i = 0; i < n; ++i) {
-					std::string domain;
+					std::string domain, script;
 					Receiver rec;
-					if (!r.Str(domain) || !r.U64(rec.handle) || !r.U32(rec.vmType)) {
+					if (!r.Str(domain) || !r.U64(rec.handle) || !r.Str(script)) {
 						return false;
 					}
+					rec.script = ScriptNames::Intern(script);
 					if (auto h = remapHandle ? remapHandle(rec.handle) : std::optional<VMHandle>(rec.handle)) {
 						rec.handle = *h;
 						RegisterRuleCallback(rec, domain);

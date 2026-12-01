@@ -1,0 +1,48 @@
+# Event reference
+
+Callback signature, defined as a **Function** on the registered script:
+
+```papyrus
+Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form akObject, \
+                        float afValue, int aiCount, int aiAux)
+```
+
+`asEventType` is the canonical name from the table below, or the event's name for events posted with `PostEvent`. When accepting registrations, names are case-insensitive, may carry an `On` prefix, and may use the listed alias.
+
+| Event (alias) | Source | Target | Object | Value | Count | Aux keys | Engine origin |
+|---|---|---|---|---|---|---|---|
+| `Hit` (`CombatHit`) | aggressor | victim | weapon / spell source | damage (when hit data exists) | 1 | `projectile`, `damage`, `usesHitData` | `TESHitEvent` |
+| `Death` (`CombatDeath`) | killer | victim | — | — | — | — | `TESDeathEvent` (when fully dead) |
+| `EnterCombat` (`CombatStart`) | actor | combat target | — | — | combat state | — | `TESCombatEvent` |
+| `LeaveCombat` (`CombatEnd`) | actor | last target | — | — | 0 | — | `TESCombatEvent` |
+| `ItemAdded` (`InventoryAdd`) ⊕ | giving container (or None) | receiving container | item base | — | count | — | `TESContainerChangedEvent` |
+| `ItemRemoved` (`InventoryRemove`) ⊕ | losing container | destination (or None) | item base | — | count | — | `TESContainerChangedEvent` |
+| `Equip` | actor | — | item base | — | 1 | — | `TESEquipEvent` |
+| `Unequip` | actor | — | item base | — | 1 | — | `TESEquipEvent` |
+| `ActorCreated` (`ActorSpawned`) | actor ref | — | actor base | — | — | — | `TESInitScriptEvent` (actors only) |
+| `ActorLoaded` (`ActorAttached`) | actor ref | — | cell | — | — | — | `TESObjectLoadedEvent` |
+| `ActorUnloaded` (`ActorDetached`) | actor ref | — | cell | — | — | — | `TESObjectLoadedEvent` |
+| `ActorValueChange` (`AVChange`) ⊕ | actor | — | ActorValue | delta | new value (rounded) | — | watch poller (`WatchActorValue`) |
+| `CellEnter` | player | cell | — | — | — | — | `BGSActorCellEvent` |
+| `CellLeave` | player | cell | — | — | — | — | `BGSActorCellEvent` |
+| `LocationChange` | old location | new location | player | — | — | — | poller (only while someone listens) |
+| `WeatherChange` | old weather | new weather | — | — | — | — | poller (only while someone listens) |
+| `QuestStageSet` | — | — | quest | — | stage | — | `TESQuestStageEvent` |
+| `GlobalChanged` ⊕ | — | — | global | delta | new value (rounded) | — | watch poller (`WatchGlobal`) |
+| *your name* | as posted | as posted | as posted | as posted | as posted | — | `RFF:Runtime.PostEvent` / C API |
+
+⊕ **Coalescable.** If several events with the same type, source, target and object are waiting at once (because the game is busy), they merge into one callback with summed value and count. Turn this off with `bCoalesce = false`.
+
+**Aux data** (`aiAux`) points into a ring buffer of `iAuxSlots` entries. Read it during the callback. A handle whose slot has been reused reads as expired, returning your default value, never another event's data.
+
+**Reserved named events:** `RFF_GameLoaded` is posted after every save load, with count = runtime version. Use it to re-arm timers and watches.
+
+## Other callbacks
+
+```papyrus
+Function OnRuntimeTimer(int aiTimerID)
+Function OnRuntimeTaskComplete(int aiTaskID, int aiResult)
+Function OnRuntimeRule(string asTag, Form akSubject, Form akOther, float afValue, int aiCount)
+```
+
+Define only the ones you use. A receiver that doesn't define a callback simply doesn't receive it. After `iQuarantineAfterFailures` consecutive failed deliveries the registration is removed and a warning is logged.

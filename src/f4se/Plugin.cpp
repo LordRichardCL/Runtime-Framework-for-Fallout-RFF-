@@ -1,0 +1,217 @@
+// F4SE entry points and lifecycle wiring (the "bootstrap & initialization layer").
+//
+//   F4SEPlugin_Load  : config, logging, Papyrus bindings, serialization, messaging
+//   kPostPostLoad    : broadcast the C API (rff_api.h) to other plugins
+//   kGameDataReady   : register event sinks, game actions, load rules, start threads
+//   kNewGame / load  : per-save state reset and restore (co-save callbacks)
+
+#include "rff/CApi.h"
+
+#include "EventSinks.h"
+#include "GameActions.h"
+#include "Papyrus.h"
+#include "Platform.h"
+
+namespace rff::f4se
+{
+	namespace
+	{
+		std::unique_ptr<Runtime> g_runtime;
+		TaskScheduler g_scheduler;
+		PapyrusSink g_sink;
+		FormResolver g_forms;
+		WorldProvider g_world;
+
+		constexpr std::uint32_t kSerializationID = MakeTag("RFF_");
+		constexpr std::uint32_t kRecordTypes[] = { kRecordSubscriptions, kRecordData, kRecordRuleCallbacks };
+
+		std::filesystem::path PluginDir() { return std::filesystem::path("Data") / "F4SE" / "Plugins"; }
+
+		// ------------------------------------------------------------ co-save
+
+		void OnSave(const F4SE::SerializationInterface* s)
+		{
+			if (!g_runtime) {
+				return;
+			}
+			for (const auto type : kRecordTypes) {
+				const auto bytes = g_runtime->SaveRecord(type);
+				if (!s->OpenRecord(type, kRecordVersion) ||
+					!s->WriteRecordData(bytes.data(), static_cast<std::uint32_t>(bytes.size()))) {  // RE-CHECK
+					log::error("Serialization: failed to write record {:08X}", type);
+				}
+			}
+			log::debug("Serialization: saved");
+		}
+
+		void OnLoad(const F4SE::SerializationInterface* s)
+		{
+			if (!g_runtime) {
+				return;
+			}
+			auto remapForm = [s](FormID id) -> std::optional<FormID> {
+				auto r = s->ResolveFormID(id);  // RE-CHECK: returns std::optional
+				return r ? std::optional<FormID>(*r) : std::nullopt;
+			};
+			auto remapHandle = [s](VMHandle h) -> std::optional<VMHandle> {
+				auto r = s->ResolveHandle(h);  // RE-CHECK
+				return r ? std::optional<VMHandle>(*r) : std::nullopt;
+			};
+			std::uint32_t type, version, length;
+			while (s->GetNextRecordInfo(type, version, length)) {
+				std::vector<std::uint8_t> buf(length);
+				if (length && s->ReadRecordData(buf.data(), length) != length) {
+					log::error("Serialization: short read on record {:08X}", type);
+					continue;
+				}
+				if (!g_runtime->LoadRecord(type, version, buf, remapForm, remapHandle)) {
+					log::error("Serialization: record {:08X} v{} could not be loaded; that state starts empty", type, version);
+				}
+			}
+		}
+
+		void OnRevert(const F4SE::SerializationInterface*)
+		{
+			if (g_runtime) {
+				g_runtime->OnRevert();
+				ResetPollers();
+			}
+		}
+
+		// ---------------------------------------------------------- messaging
+
+		void OnGameDataReady()
+		{
+			static bool once = false;
+			if (once || !g_runtime) {
+				return;
+			}
+			once = true;
+			RegisterGameActions(g_runtime->Actions());
+			RegisterEventSinks();
+			g_runtime->Start();
+			StartPollers();
+			g_runtime->OnDataLoaded();
+
+			// Sanity checks: surface misconfiguration early and loudly in the log.
+			if (!F4SE::GetTaskInterface()) {
+				log::error("Sanity: F4SE task interface unavailable; Papyrus delivery will not work");
+			}
+			log::info("Runtime Framework ready: {} worker threads, {} rules", g_runtime->Tasks().WorkerCount(), g_runtime->Rules().Count());
+		}
+
+		void OnMessage(F4SE::MessagingInterface::Message* msg)
+		{
+			if (!msg) {
+				return;
+			}
+			switch (msg->type) {
+			case F4SE::MessagingInterface::kPostPostLoad:
+				{
+					// Hand our C API to every listener ("RuntimeFramework" sender).
+					auto* api = const_cast<RFF_API_V1*>(GetApi());
+					F4SE::GetMessagingInterface()->Dispatch(RFF_MESSAGE_INTERFACE, api, sizeof(RFF_API_V1), nullptr);  // RE-CHECK
+					break;
+				}
+			case F4SE::MessagingInterface::kGameDataReady:
+				// RE-CHECK: data pointer is non-null when data finished loading
+				if (msg->data) {
+					OnGameDataReady();
+				}
+				break;
+			case F4SE::MessagingInterface::kNewGame:
+				if (g_runtime) {
+					OnGameDataReady();  // in case data-ready was missed (defensive)
+					g_runtime->OnNewGame();
+					ResetPollers();
+				}
+				break;
+			case F4SE::MessagingInterface::kPostLoadGame:
+				if (g_runtime) {
+					g_runtime->OnPostLoadGame();
+				}
+				break;
+			default:
+				break;
+			}
+		}
+
+		void InitLogging()
+		{
+			auto dir = F4SE::log::log_directory();  // RE-CHECK
+			if (dir) {
+				const auto path = (*dir / "RuntimeFramework.log").string();
+				log::OpenFile(path);
+			}
+		}
+	}
+
+	Runtime& GetRuntime() { return *g_runtime; }
+	bool HasRuntime() { return static_cast<bool>(g_runtime); }
+
+	bool Load(const F4SE::LoadInterface* f4se)
+	{
+		F4SE::Init(f4se);
+		InitLogging();
+
+		auto config = Config::Load((PluginDir() / "RuntimeFramework.ini").string());
+		config.rules.directory = (PluginDir() / "RuntimeFramework" / "Rules").string();
+		g_runtime = std::make_unique<Runtime>(std::move(config));
+
+		PlatformServices services;
+		services.papyrus = &g_sink;
+		services.scheduler = &g_scheduler;
+		services.forms = &g_forms;
+		services.world = &g_world;
+		g_runtime->Initialize(services);
+		SetApiRuntime(g_runtime.get());
+
+		auto* papyrus = F4SE::GetPapyrusInterface();
+		if (!papyrus || !papyrus->Register(papyrus::Bind)) {
+			log::error("Load: could not register Papyrus natives");
+			return false;
+		}
+
+		if (auto* ser = F4SE::GetSerializationInterface()) {
+			ser->SetUniqueID(kSerializationID);
+			ser->SetSaveCallback(OnSave);
+			ser->SetLoadCallback(OnLoad);
+			ser->SetRevertCallback(OnRevert);
+		} else {
+			log::error("Load: serialization interface unavailable; registrations and data will not persist");
+		}
+
+		if (auto* messaging = F4SE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage)) {
+			log::error("Load: could not register F4SE message listener");
+			return false;
+		}
+
+		log::info("Runtime Framework {} loaded", kVersionString);
+		return true;
+	}
+}
+
+// ------------------------------------------------------------------- exports
+
+extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
+{
+	a_info->infoVersion = F4SE::PluginInfo::kVersion;
+	a_info->name = rff::kPluginName;
+	a_info->version = static_cast<std::uint32_t>(rff::kVersionInt);
+
+	if (a_f4se->IsEditor()) {
+		return false;
+	}
+	// Primary target: 1.10.163 ("OG", the version downgraders restore). Address
+	// Library / CommonLibF4 provide offsets; nothing here hardcodes addresses.
+	const auto ver = a_f4se->RuntimeVersion();
+	if (ver < F4SE::RUNTIME_1_10_162) {  // RE-CHECK: constant name
+		return false;
+	}
+	return true;
+}
+
+extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f4se)
+{
+	return rff::f4se::Load(a_f4se);
+}

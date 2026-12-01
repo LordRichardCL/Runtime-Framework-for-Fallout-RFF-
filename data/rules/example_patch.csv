@@ -1,0 +1,6 @@
+# CSV rules: one rule per line. Conditions are "fact op value" joined with &&
+# (prefix ! to negate; "chance 0.25" for randomness; ';' separates multiple values).
+# Actions are Name(key=value; key=value) joined with &&. Quote cells containing commas.
+id,domain,trigger,priority,plugin,when,then,disabled
+example.night.kill_notice,,,,Fallout4.esm,,,true
+example.crafting.bonus,crafting,,5,,"player.level >= 20 && chance 0.10","AddData(namespace=RFFExamples; map=Stats; key=luckyCrafts) && Callback(tag=lucky_craft)",

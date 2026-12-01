@@ -9,7 +9,7 @@ namespace rff
 {
 	namespace
 	{
-		constexpr std::uint32_t kSubsSerialVersion = 1;
+		constexpr std::uint32_t kSubsSerialVersion = 2;
 		constexpr std::size_t kIngestBatch = 1024;
 
 		std::int64_t NowTicks() { return Clock::now().time_since_epoch().count(); }
@@ -160,7 +160,7 @@ namespace rff
 			auto& list = t[static_cast<std::size_t>(type)];
 			const auto before = list.size();
 			std::erase_if(list, [&](const Subscription& s) {
-				const bool match = s.receiver.handle == r.handle && (!filter || s.filter == *filter);
+				const bool match = s.receiver == r && (!filter || s.filter == *filter);
 				if (match) {
 					s.state->dead.store(true);  // drops deliveries already in flight
 				}
@@ -177,7 +177,7 @@ namespace rff
 		Mutate([&](Table& t) {
 			for (auto& list : t) {
 				removed += std::erase_if(list, [&](const Subscription& s) {
-					const bool match = s.receiver.handle == r.handle;
+					const bool match = s.receiver == r;
 					if (match) {
 						s.state->dead.store(true);
 					}
@@ -513,6 +513,12 @@ namespace rff
 				}
 				continue;
 			}
+			if (r == DeliveryResult::Skipped) {
+				if (state) {
+					state->failures.store(0, std::memory_order_relaxed);
+				}
+				continue;
+			}
 			if (!state) {
 				log::warn("EventBus: direct delivery (kind {}) to {:#x} failed", static_cast<int>(d.kind), d.receiver.handle);
 				continue;
@@ -547,7 +553,7 @@ namespace rff
 		for (const auto& l : *t) {
 			for (const auto& s : l) {
 				w.U64(s.receiver.handle);
-				w.U32(s.receiver.vmType);
+				w.Str(ScriptNames::Name(s.receiver.script));
 				w.Str(EventTypeName(s.type));  // by name: stable across enum reordering
 				w.U32(s.filter.source);
 				w.U32(s.filter.target);
@@ -568,14 +574,15 @@ namespace rff
 		std::size_t restored = 0, lost = 0;
 		for (std::uint32_t i = 0; i < n; ++i) {
 			Receiver rec;
-			std::string typeName, custom, owner;
+			std::string script, typeName, custom, owner;
 			EventFilter f;
-			if (!r.U64(rec.handle) || !r.U32(rec.vmType) || !r.Str(typeName) || !r.U32(f.source) || !r.U32(f.target) ||
+			if (!r.U64(rec.handle) || !r.Str(script) || !r.Str(typeName) || !r.U32(f.source) || !r.U32(f.target) ||
 				!r.U32(f.object) || !r.Str(custom) || !r.Str(owner)) {
 				log::error("EventBus: truncated subscription record");
 				return false;
 			}
 			f.customName = std::move(custom);
+			rec.script = ScriptNames::Intern(script);
 			const auto type = ParseEventType(typeName);
 			const auto handle = remap ? remap(rec.handle) : std::optional<VMHandle>(rec.handle);
 			const auto src = r.Remap(f.source), tgt = r.Remap(f.target), obj = r.Remap(f.object);

@@ -6,9 +6,48 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <mutex>
+#include <shared_mutex>
+#include <unordered_map>
 
 namespace rff
 {
+	namespace ScriptNames
+	{
+		namespace
+		{
+			std::shared_mutex g_mutex;
+			std::vector<std::string> g_names{ std::string() };
+			std::unordered_map<std::string, std::uint32_t> g_ids;  // lower-case
+		}
+
+		std::uint32_t Intern(std::string_view name)
+		{
+			if (name.empty()) {
+				return 0;
+			}
+			const auto key = ToLower(name);
+			{
+				std::shared_lock lock(g_mutex);
+				if (auto it = g_ids.find(key); it != g_ids.end()) {
+					return it->second;
+				}
+			}
+			std::unique_lock lock(g_mutex);
+			auto [it, inserted] = g_ids.try_emplace(key, static_cast<std::uint32_t>(g_names.size()));
+			if (inserted) {
+				g_names.emplace_back(name);
+			}
+			return it->second;
+		}
+
+		std::string Name(std::uint32_t id)
+		{
+			std::shared_lock lock(g_mutex);
+			return id < g_names.size() ? g_names[id] : std::string();
+		}
+	}
+
 	std::int32_t Value::AsInt(std::int32_t def) const noexcept
 	{
 		switch (GetKind()) {

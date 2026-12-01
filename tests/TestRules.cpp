@@ -217,3 +217,21 @@ TEST_CASE("Rules: trigger rules index by event type")
 	engine.Remove("t");
 	CHECK(!engine.HasTrigger(EventType::Death));
 }
+
+TEST_CASE("Rules: shipped example rule files load cleanly, CSV patch tombstones a JSON rule")
+{
+	FakeForms forms;
+	RuleEngine engine;
+	RuleLoader loader(engine, &forms);
+	const auto report = loader.LoadDirectory(std::string(RFF_SOURCE_DIR) + "/data/rules");
+	for (const auto& e : report.errors) {
+		std::cout << "         " << e << "\n";
+	}
+	CHECK(report.errors.empty());
+	CHECK_EQ(report.added, 4u);
+	CHECK_EQ(report.tombstoned, 1u);
+	CHECK(engine.Find("example.loot.raider_ammo") != nullptr);
+	CHECK(engine.Find("example.night.kill_notice")->disabled);
+	CHECK(engine.HasTrigger(EventType::Death));
+	CHECK_EQ(engine.Count(), 3u);
+}

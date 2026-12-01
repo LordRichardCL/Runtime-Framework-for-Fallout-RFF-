@@ -10,6 +10,7 @@
 //   VM threads    : Papyrus natives call into the façade methods below
 
 #include <array>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -71,6 +72,8 @@ namespace rff
 
 		// Main thread: drains deliveries, runs main-thread jobs.
 		void Pump();
+		// Queue work that must touch the game; runs on the next pump.
+		void RunOnMainThread(std::function<void()> fn);
 
 		// --------------------------------------------------------- components
 		[[nodiscard]] const Config& GetConfig() const noexcept { return _config; }
@@ -129,7 +132,6 @@ namespace rff
 		void InstallObservers();
 		void OnEventForTriggers(const Event& e);
 		void RunMainThreadJobs();
-		void PostMain(std::function<void()> fn);
 		void Complete(Receiver r, TaskId id, std::vector<Value> results);
 		FactSet GatherFacts(FormID subject, FormID other, const Event* e);
 		std::vector<FormID> KeywordsOf(FormID form);  // main thread, cached
@@ -155,9 +157,9 @@ namespace rff
 		std::vector<std::function<void()>> _mainJobs;
 		std::atomic<bool> _mainWakePending{ false };
 
-		// Timers: (handle, timerId) -> task id
+		// Timers: (handle, script) -> timerId -> task id
 		std::mutex _timerMutex;
-		std::unordered_map<std::uint64_t, std::unordered_map<std::int32_t, TaskId>> _timers;
+		std::map<std::pair<VMHandle, std::uint32_t>, std::unordered_map<std::int32_t, TaskId>> _timers;
 
 		// Rule callbacks: lower-case domain -> receivers
 		mutable std::mutex _ruleCbMutex;
