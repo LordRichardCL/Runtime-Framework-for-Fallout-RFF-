@@ -86,7 +86,8 @@ jobs:
           } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/caprica/vcpkg.json"
           cmake -S "$env:RUNNER_TEMP/caprica" -B "$env:RUNNER_TEMP/caprica/build" -A x64 `
             -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCAPRICA_USE_STATIC_RUNTIME=ON
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static -DCAPRICA_USE_STATIC_RUNTIME=ON `
+            "-DCMAKE_CXX_FLAGS_INIT=/DFMT_CONSTEVAL="  # newer MSVC rejects Caprica's runtime format strings as consteval
           cmake --build "$env:RUNNER_TEMP/caprica/build" --config Release --parallel
           $exe = Get-ChildItem -Recurse "$env:RUNNER_TEMP/caprica/build" -Filter Caprica.exe | Select-Object -First 1
           if (-not $exe) { throw "Caprica.exe not found" }
