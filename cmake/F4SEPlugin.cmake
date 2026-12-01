@@ -34,7 +34,10 @@ target_compile_features(RuntimeFramework PRIVATE cxx_std_23)
 target_link_libraries(RuntimeFramework PRIVATE rff_core CommonLibF4::CommonLibF4)
 target_include_directories(RuntimeFramework PRIVATE src/f4se)
 target_precompile_headers(RuntimeFramework PRIVATE src/f4se/PCH.h)
-target_compile_options(RuntimeFramework PRIVATE /W4 /permissive- /Zc:preprocessor /utf-8 /EHsc)
+target_compile_options(RuntimeFramework PRIVATE /W4 /permissive- /Zc:preprocessor /utf-8 /EHsc /Zi)
+# Always emit a PDB (also in Release): crash loggers such as Buffout 4 use it to
+# name the functions in crash reports.
+target_link_options(RuntimeFramework PRIVATE /DEBUG:FULL /OPT:REF /OPT:ICF)
 target_compile_definitions(RuntimeFramework PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _UNICODE)
 set_target_properties(RuntimeFramework rff_core PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 
