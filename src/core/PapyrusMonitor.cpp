@@ -80,6 +80,19 @@ namespace rff
 		return out;
 	}
 
+	std::string PapyrusMonitor::FirstFrameObject(std::string_view msg)
+	{
+		const auto end = msg.find("].");
+		if (end == std::string_view::npos) {
+			return {};
+		}
+		const auto start = msg.rfind('[', end);
+		if (start == std::string_view::npos) {
+			return {};
+		}
+		return std::string(Trim(msg.substr(start + 1, end - start - 1)).substr(0, 120));
+	}
+
 	ScriptIssue& PapyrusMonitor::Issue(const std::string& script)
 	{
 		auto [it, inserted] = _scripts.try_emplace(ToLower(script));
@@ -204,6 +217,9 @@ namespace rff
 			(isError ? i.errors : i.warnings) += 1;
 			i.function = frames.front().second;
 			i.lastMessage = std::string(FirstLine(message).substr(0, 200));
+			if (auto obj = FirstFrameObject(message); !obj.empty()) {
+				i.lastObject = std::move(obj);
+			}
 			i.lastSeen = now;
 		}
 		EvictIfNeeded();
@@ -268,6 +284,9 @@ namespace rff
 			const double share = parsedErrors ? 100.0 * static_cast<double>(i.errors) / static_cast<double>(parsedErrors) : 0.0;
 			r += std::format("  {:<40} errors {:>7} ({:>4.1f}%)  warnings {:>5}  in dumps {:>4}  last {}(): {}\n", i.script, i.errors, share,
 				i.warnings, i.inStackDumps, i.function, i.lastMessage);
+			if (!i.lastObject.empty()) {
+				r += std::format("      on [{}]\n", i.lastObject);
+			}
 		}
 		return r;
 	}

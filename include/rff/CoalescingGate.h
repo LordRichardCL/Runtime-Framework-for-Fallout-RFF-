@@ -96,5 +96,7 @@ namespace rff
 		std::unordered_map<FormID, std::uint64_t> _repeatsByEffect;
 		CoalescingStats _stats;
 		TimePoint _lastPrune{};
+		TimePoint _firstSeen{};
+		TimePoint _lastSeen{};
 	};
 }

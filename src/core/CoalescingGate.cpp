@@ -59,6 +59,10 @@ namespace rff
 			return true;
 		}
 		std::lock_guard lock(_mutex);
+		if (_firstSeen == TimePoint{}) {
+			_firstSeen = now;
+		}
+		_lastSeen = now;
 		++_stats.seen;
 		if (!deliverable) {
 			return true;  // nothing reaches Papyrus either way
@@ -119,6 +123,26 @@ namespace rff
 			CoalesceModeName(_cfg.mode), std::chrono::duration_cast<std::chrono::milliseconds>(_cfg.window).count(), s.seen, s.deliverable,
 			pct(s.deliverable, s.seen), s.repeats, pct(s.repeats, s.deliverable), _cfg.mode == CoalesceMode::Enforce ? s.suppressed : s.repeats - s.excluded,
 			_cfg.mode == CoalesceMode::Enforce ? "suppressed" : "would be suppressed", s.excluded ? std::format(" ({} excluded)", s.excluded) : std::string());
+		double minutes = 0.0;
+		{
+			std::lock_guard lock(_mutex);
+			if (_firstSeen != TimePoint{}) {
+				minutes = std::chrono::duration<double>(_lastSeen - _firstSeen).count() / 60.0;
+			}
+		}
+		if (minutes > 0.0) {
+			const double secs = minutes * 60.0;
+			const double perSec = static_cast<double>(_cfg.mode == CoalesceMode::Enforce ? s.suppressed : s.repeats - s.excluded) / secs;
+			r += std::format("  over {:.1f} min: {:.0f} applications/s, {:.1f} reached Papyrus/s, {:.2f} {}/s\n", minutes,
+				static_cast<double>(s.seen) / secs, static_cast<double>(s.deliverable) / secs, perSec,
+				_cfg.mode == CoalesceMode::Enforce ? "suppressed" : "would be suppressed");
+			if (minutes >= 5.0) {
+				// Verdict thresholds: a handful of skipped script events per second is
+				// noise next to a VM that runs thousands of calls per second.
+				r += perSec < 5.0 ? "  verdict: little to gain on this setup - the storm is native engine work that scripts barely see; DryRun or Off is the right setting\n"
+								  : "  verdict: worthwhile - repeats reach Papyrus often enough that Enforce should measurably reduce script load\n";
+			}
+		}
 		for (const auto& [effect, n] : TopEffects(5)) {
 			r += std::format("  effect {:#010x}: {} repeats\n", effect, n);
 		}
@@ -131,5 +155,7 @@ namespace rff
 		_windowStart.clear();
 		_repeatsByEffect.clear();
 		_stats = {};
+		_firstSeen = {};
+		_lastSeen = {};
 	}
 }

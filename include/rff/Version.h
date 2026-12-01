@@ -6,10 +6,10 @@ namespace rff
 {
 	inline constexpr std::uint32_t kVersionMajor = 0;
 	inline constexpr std::uint32_t kVersionMinor = 7;
-	inline constexpr std::uint32_t kVersionPatch = 0;
+	inline constexpr std::uint32_t kVersionPatch = 1;
 	// Packed as Papyrus-friendly int: MMmmpp (0.6.0 -> 600)
 	inline constexpr std::int32_t kVersionInt = kVersionMajor * 10000 + kVersionMinor * 100 + kVersionPatch;
-	inline constexpr const char* kVersionString = "0.7.0";
+	inline constexpr const char* kVersionString = "0.7.1";
 	inline constexpr const char* kPluginName = "RuntimeFramework";
 
 	// Papyrus/C API contract version. Bumped only on breaking changes; additive

@@ -59,6 +59,7 @@ namespace rff
 		std::uint64_t warnings{ 0 };
 		std::uint64_t inStackDumps{ 0 };  // times seen on a stack during a dump
 		std::string lastMessage;          // first line of the last error
+		std::string lastObject;           // object the innermost frame ran on, e.g. "SS2_SettlementManager (17001234)"
 		TimePoint lastSeen{};
 	};
 
@@ -96,6 +97,8 @@ namespace rff
 		// Returns every frame found, innermost first.
 		[[nodiscard]] static std::vector<std::pair<std::string, std::string>> ParseStackFrames(std::string_view message);
 		[[nodiscard]] static bool IsStackDumpMessage(std::string_view message) noexcept;
+		// Text inside the brackets of the first stack frame ("[Alias X on quest Y (0F001234)]").
+		[[nodiscard]] static std::string FirstFrameObject(std::string_view message);
 
 	private:
 		ScriptIssue& Issue(const std::string& script);  // caller holds _mutex

@@ -18,7 +18,7 @@ The design comes from the project brief (*Fallout 4 Runtime Extension Framework*
 | 4 | Rule engine, data-driven logic | ✅ core + adapter |
 | 5 | Safety net and diagnostics | ✅ core + adapter |
 
-> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 86 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
+> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 90 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
 >
 > The **F4SE adapter** (`src/f4se`) targets [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4) (MIT), pinned as a submodule. One DLL supports both **1.10.163 (OG / downgraded)** and **1.10.984+ (Next-Gen)**. Two checks run on every push:
 >

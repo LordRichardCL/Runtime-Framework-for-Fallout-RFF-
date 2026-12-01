@@ -1,6 +1,7 @@
 #include "rff/Log.h"
 
 #include <chrono>
+#include <ctime>
 #include <cstdio>
 #include <fstream>
 #include <mutex>
@@ -81,14 +82,27 @@ namespace rff::log
 			g_sink(level, message);
 			return;
 		}
+		// Local time, to line up with Papyrus.0.log and f4se.log (both local).
 		const auto now = std::chrono::system_clock::now();
-		const auto line = std::format("[{:%H:%M:%S}] [{}] [tid {}] {}\n",
-			std::chrono::floor<std::chrono::milliseconds>(now), LevelName(level),
+		const auto secs = std::chrono::system_clock::to_time_t(now);
+		std::tm tm{};
+#if defined(_WIN32)
+		localtime_s(&tm, &secs);
+#else
+		localtime_r(&secs, &tm);
+#endif
+		const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
+		const auto line = std::format("[{:02}:{:02}:{:02}.{:03}] [{}] [tid {}] {}\n", tm.tm_hour, tm.tm_min, tm.tm_sec, ms, LevelName(level),
 			std::hash<std::thread::id>{}(std::this_thread::get_id()) % 100000, message);
 		if (g_file.is_open()) {
 			g_file << line;
-			if (level >= Level::Warn) {
+			// Flush warnings at once and everything else at least every 5 s, so a log
+			// copied while the game is running is complete up to the last few seconds.
+			static auto lastFlush = std::chrono::steady_clock::now();
+			const auto steady = std::chrono::steady_clock::now();
+			if (level >= Level::Warn || steady - lastFlush >= std::chrono::seconds(5)) {
 				g_file.flush();
+				lastFlush = steady;
 			}
 		} else {
 			std::fputs(line.c_str(), stderr);

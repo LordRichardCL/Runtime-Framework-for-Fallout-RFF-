@@ -81,6 +81,31 @@ OnMagicEffectApply coalescing (DryRun, 100 ms window): 2048465 applications, 121
 2. If "reached Papyrus" is meaningful and the repeats are a large share of it, switch to `Enforce`.
 3. If any mod misbehaves, add its effect to `sCoalesceExcludeEffects`, or go back to `Off`.
 
+## Findings from the second in-game session (0.7.0, coalescing in DryRun)
+
+Same setup as before, about 31 minutes, `sMagicEffectCoalescing = DryRun`.
+
+| Measured | Value |
+|---|---|
+| Proxy installed on 1.10.163 | Yes: `CombatEventHandler` was found by RTTI and wrapped |
+| Magic-effect applications | 509,810 (about 354 per second) |
+| Of those, reached Papyrus | **3,983 (0.8%)** |
+| Repeats Enforce would have suppressed | 1,828, about **1.3 per second** |
+| Storm source | Cloak-style effects from `REPUTATION.esm` (`0x2F0004FA`, `0x2F000363`), applied by and to refs in one plugin at 40–100 per second each |
+| Stack dumps | None; the VM was briefly Elevated twice (peak 653 suspended stacks) |
+| SS2 error loop | Still active: 2,700–6,900 errors per second, 100% from `settlementmanager.ConfigureSettlementDataStore()` |
+
+**Verdict: OnMagicEffectApply coalescing is not worth enforcing on this setup.** The storm is native engine work; scripts see less than 1% of it, and the gate would save about one script event per second. DryRun did its job: it stopped an intervention that had nothing to gain. The report now prints this verdict automatically after 5 minutes of data.
+
+**What the Papyrus log adds.** It's from a separate, earlier launch. Hundreds of `Property iType on script simsettlementsv2:miscobjects:stageitem ... cannot be initialized because the value is the incorrect type` errors appear on items from SS2 add-on packs. That's the signature of add-ons built against a different SS2 version: a plausible source of the `None` arrays that the settlement manager trips over.
+
+**RFF changes from this session (0.7.1):**
+
+- Log timestamps are in local time, matching `Papyrus.0.log` and `f4se.log`.
+- The log is flushed at least every 5 seconds, so a copy taken mid-game is complete.
+- Coalescing reports include rates (per second) and a verdict.
+- Error attribution names the object the failing frame ran on.
+
 ## Phase 2: Remaining active mitigation (planned)
 
 Each part will be a separate INI switch, off by default, and tested against Buffout 4, MCM and common script-heavy mods.

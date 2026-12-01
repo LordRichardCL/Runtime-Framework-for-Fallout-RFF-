@@ -171,3 +171,72 @@ sCoalesceExcludeEffects = Fallout4.esm|0x0000E1, NotLoaded.esp|0x123
 	CHECK(!gate.Admit(0xA1, 0x0000E2, 0x14, true, t + 1ms));
 	CHECK(rt.StabilizationReport().find("OnMagicEffectApply coalescing (Enforce") != std::string::npos);
 }
+
+#include <filesystem>
+#include <fstream>
+#include <regex>
+
+#include "rff/Log.h"
+#include "rff/PapyrusMonitor.h"
+
+TEST_CASE("Gate (from second in-game session): verdict for the recorded numbers is 'little to gain'")
+{
+	auto g = Gate(CoalesceMode::DryRun);
+	const auto t0 = Clock::now();
+	// 24 minutes, ~354 applications/s, 0.8% deliverable, ~46% of those repeats:
+	// the session's 509,810 / 3,983 / 1,828, scaled 1:10 to keep the test fast.
+	const int applications = 50981, deliverable = 398;
+	const std::chrono::milliseconds span = std::chrono::minutes(24);
+	int d = 0;
+	for (int i = 0; i < applications; ++i) {
+		const auto when = t0 + span * i / applications;
+		const bool isDeliverable = (i % 128) == 0 && d < deliverable;
+		const FormID target = isDeliverable ? static_cast<FormID>(0xA0000 + (d / 2)) : 0xB1;  // pairs => ~50% repeats
+		if (isDeliverable) {
+			++d;
+		}
+		g.Admit(target, 0xFE2A1717, 0x14, isDeliverable, when);
+	}
+	const auto r = g.Report();
+	CHECK(r.find("over 24.0 min") != std::string::npos);
+	CHECK(r.find("verdict: little to gain") != std::string::npos);
+}
+
+TEST_CASE("Gate: verdict 'worthwhile' when repeats reach Papyrus often")
+{
+	auto g = Gate(CoalesceMode::DryRun);
+	const auto t0 = Clock::now();
+	for (int i = 0; i < 6 * 60 * 20; ++i) {  // 6 minutes, 20 deliverable applications/s, all the same key
+		g.Admit(0xA1, 0xE1, 0x14, true, t0 + std::chrono::milliseconds(i * 50));
+	}
+	CHECK(g.Report().find("verdict: worthwhile") != std::string::npos);
+}
+
+TEST_CASE("Monitor (from second in-game session): error attribution names the object it ran on")
+{
+	PapyrusMonitor m;
+	constexpr std::string_view msg =
+		"Cannot access an element of a None array\nstack:\n"
+		"\t[SS2_Main (17000F99)].simsettlementsv2:quests:settlementmanager.ConfigureSettlementDataStore() - \"x.psc\" Line 812\n"
+		"\t[SS2_Main (17000F99)].simsettlementsv2:quests:settlementmanager.OnTimer() - \"x.psc\" Line 90";
+	CHECK(PapyrusMonitor::FirstFrameObject(msg) == "SS2_Main (17000F99)");
+	CHECK(PapyrusMonitor::FirstFrameObject("no frames").empty());
+	m.OnLog(LogSeverity::Error, msg, Clock::now());
+	CHECK(m.TopScripts(1).at(0).lastObject == "SS2_Main (17000F99)");
+	CHECK(m.Report().find("on [SS2_Main (17000F99)]") != std::string::npos);
+}
+
+TEST_CASE("Log: local-time timestamps with milliseconds, flushed without a warning")
+{
+	const auto path = (std::filesystem::temp_directory_path() / "rff_log_format_test.log").string();
+	log::SetSink(nullptr);
+	CHECK(log::OpenFile(path));
+	log::info("hello {}", 42);  // info: flushed by the time-based flush or OpenFile's next call
+	log::Flush();
+	std::ifstream f(path);
+	std::string line;
+	std::getline(f, line);
+	log::SetSink([](log::Level, std::string_view) {});
+	CHECK(std::regex_search(line, std::regex(R"(^\[\d\d:\d\d:\d\d\.\d\d\d\] \[info\] \[tid \d+\] hello 42$)")));
+	std::filesystem::remove(path);
+}
