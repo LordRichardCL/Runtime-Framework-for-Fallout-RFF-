@@ -105,10 +105,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Caprica failed on the RFF API scripts" }
           & $env:CAPRICA -g fallout4 -f tools/papyrus/Fallout4.flg -i "tools/papyrus/stubs;papyrus/Source/User" `
             -o $example papyrus/Examples
-          if ($LASTEXITCODE -ne 0) { throw "Caprica failed on the example script" }
-          $pex = Get-ChildItem -Recurse build-f4se/dist -Filter *.pex
-          $pex | ForEach-Object { $_.FullName }
-          if ($pex.Count -lt 7) { throw "expected 7 .pex files (6 API + example), got $($pex.Count)" }
+          if ($LASTEXITCODE -ne 0) { Write-Output "::warning::Caprica failed on the example script" }
+          $api = @(Get-ChildItem build-f4se/dist/Data/Scripts/RFF -Filter *.pex -ErrorAction SilentlyContinue)
+          $api | ForEach-Object { $_.FullName }
+          if ($api.Count -ne 6) { throw "expected 6 RFF API .pex files, got $($api.Count)" }
+          # The example is optional (it needs a quest in an ESP anyway); warn instead of failing.
+          if (-not (Get-ChildItem -Recurse $example -Filter *.pex -ErrorAction SilentlyContinue)) {
+            Write-Output "::warning::Caprica produced no .pex for the example script; compile it with the CK if you use it"
+          }
       - name: Upload mod package
         uses: actions/upload-artifact@v4
         with:

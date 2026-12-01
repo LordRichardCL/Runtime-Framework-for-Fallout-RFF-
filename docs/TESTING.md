@@ -5,8 +5,8 @@ A first test session, from cheapest to most involved. Each step says what to loo
 ## 0. Get a build
 
 - **Easiest:** open the latest successful CI run in GitHub Actions and download the **`RuntimeFramework-mod`** artifact. It contains:
-  - `Data/`: the DLL and PDB, the INI, example rules, and the Papyrus sources. When the Caprica step succeeded, it also has compiled `Data/Scripts/RFF/*.pex`.
-  - `Optional/Example/`: the example script, compiled.
+  - `Data/`: the DLL and PDB, the INI, example rules, the Papyrus sources, and the **compiled API scripts** `Data/Scripts/RFF/*.pex` (built with Caprica). No Creation Kit is needed for the console commands.
+  - The example script (`papyrus/Examples`) ships as source only; compile it in the CK along with the test quest you attach it to.
 - **Local:** see "Building" in the README. The build stages the same folder at `build-f4se/dist/Data/`.
 
 Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also need:
@@ -54,7 +54,7 @@ Once everything passes, set `bSelfTestOnLoad = false`. Set `[Indicator] bEnabled
 
 ## 2. Self-test on demand (console)
 
-This needs the compiled scripts: `Data/Scripts/RFF/*.pex`. They're in the CI package when available; otherwise compile `Scripts/Source/User/RFF/*.psc` with the Creation Kit. Then, in the console:
+The compiled scripts (`Data/Scripts/RFF/*.pex`) are in the CI package. In the console:
 
 ```
 cgf "RFF:Runtime.RunSelfTest"
