@@ -7,6 +7,8 @@
 
 #include "Papyrus.h"
 
+#include "rff/SelfTest.h"
+
 #include "EventSinks.h"
 #include "Platform.h"
 
@@ -15,19 +17,25 @@ namespace rff::f4se::papyrus
 	namespace
 	{
 		using VM = RE::BSScript::IVirtualMachine;
-		using Obj = RE::BSTSmartPointer<RE::BSScript::Object>;  // Papyrus ScriptObject  RE-CHECK
+		// Receivers are declared as Papyrus `Var` so any script object can pass
+		// `self` (CommonLibF4 cannot bind a ScriptObject parameter directly).
+		using Obj = const RE::BSScript::Variable*;
 		using Str = RE::BSFixedString;
 		constexpr std::size_t kMaxPapyrusArray = 128;
 
 		Runtime& RT() { return GetRuntime(); }
 
-		Receiver ReceiverOf(const Obj& obj)
+		Receiver ReceiverOf(Obj var)
 		{
 			Receiver r;
+			if (!var || !var->is<RE::BSScript::Object>()) {
+				return r;  // None, or not an object (e.g. an int passed by mistake)
+			}
+			const auto obj = RE::BSScript::get<RE::BSScript::Object>(*var);
 			if (!obj) {
 				return r;
 			}
-			r.handle = obj->GetHandle();  // RE-CHECK
+			r.handle = obj->GetHandle();
 			if (const auto* type = obj->GetTypeInfo()) {
 				r.script = ScriptNames::Intern(type->GetName());
 			}
@@ -188,6 +196,46 @@ namespace rff::f4se::papyrus
 
 		bool WatchGlobalNative(std::monostate, RE::TESGlobal* g) { return WatchGlobal(Id(g)); }
 		bool UnwatchGlobalNative(std::monostate, RE::TESGlobal* g) { return UnwatchGlobal(Id(g)); }
+		bool WatchQuestNative(std::monostate, RE::TESQuest* q) { return WatchQuest(Id(q)); }
+		bool UnwatchQuestNative(std::monostate, RE::TESQuest* q) { return UnwatchQuest(Id(q)); }
+
+		std::vector<SelfTestCheck> HostChecks()
+		{
+			return {
+				{ "engine event sinks", [](std::string& d) {
+					 const auto [ok, total] = RegisteredSinkCount();
+					 d = std::format("{}/{} registered", ok, total);
+					 return total > 0 && ok == total;
+				 } },
+				{ "papyrus VM", [](std::string& d) {
+					 auto* game = RE::GameVM::GetSingleton();
+					 const bool ok = game && game->GetVM();
+					 d = ok ? "available" : "GameVM missing";
+					 return ok;
+				 } },
+				{ "F4SE interfaces", [](std::string& d) {
+					 const bool tasks = F4SE::GetTaskInterface() != nullptr;
+					 const bool ser = F4SE::GetSerializationInterface() != nullptr;
+					 d = std::format("task={} serialization={}", tasks, ser);
+					 return tasks && ser;
+				 } },
+				{ "runtime", [](std::string& d) {
+					 d = REL::Module::IsNG() ? "Next-Gen (1.10.984+)" : "OG (1.10.163)";
+					 return true;
+				 } },
+			};
+		}
+
+		Str RunSelfTestNative(std::monostate)
+		{
+			RT().RunOnMainThread([] {
+				RunSelfTest(GetRuntime(), HostChecks(), [](const SelfTestReport& r) {
+					const auto summary = r.Summary() + (r.AllPassed() ? "" : " - see RuntimeFramework.log");
+					RE::SendHUDMessage::ShowHUDMessage(summary.c_str(), nullptr, false, false);
+				});
+			});
+			return Str("Runtime Framework self-test started; results in RuntimeFramework.log in ~1 second");
+		}
 
 		Str GetLoadLevel(std::monostate) { return Str(LoadLevelName(RT().Backpressure().Level())); }
 		Str GetDiagnostics(std::monostate) { return Str(RT().DiagnosticsReport()); }
@@ -501,7 +549,6 @@ namespace rff::f4se::papyrus
 		if (!vm) {
 			return false;
 		}
-		// RE-CHECK: BindNativeMethod(script, function, fn, taskletCallable)
 #define RFF_BIND(script, name, fn) vm->BindNativeMethod(std::string_view(script), std::string_view(name), fn, true)
 
 		RFF_BIND("RFF:Runtime", "GetVersion", GetVersion);
@@ -526,6 +573,9 @@ namespace rff::f4se::papyrus
 		RFF_BIND("RFF:Runtime", "UnwatchActorValue", UnwatchActorValueNative);
 		RFF_BIND("RFF:Runtime", "WatchGlobal", WatchGlobalNative);
 		RFF_BIND("RFF:Runtime", "UnwatchGlobal", UnwatchGlobalNative);
+		RFF_BIND("RFF:Runtime", "WatchQuest", WatchQuestNative);
+		RFF_BIND("RFF:Runtime", "UnwatchQuest", UnwatchQuestNative);
+		RFF_BIND("RFF:Runtime", "RunSelfTest", RunSelfTestNative);
 		RFF_BIND("RFF:Runtime", "GetLoadLevel", GetLoadLevel);
 		RFF_BIND("RFF:Runtime", "GetDiagnostics", GetDiagnostics);
 		RFF_BIND("RFF:Runtime", "DumpDiagnostics", DumpDiagnostics);

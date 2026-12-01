@@ -15,6 +15,8 @@ jobs:
         config: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: false
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }}
       - name: Build
@@ -31,6 +33,8 @@ jobs:
         sanitizer: [address, thread]
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: false
       - name: Configure
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -39,3 +43,43 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ./build/rff_tests
+
+  f4se-plugin:
+    name: F4SE plugin DLL (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up vcpkg
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/microsoft/vcpkg "$env:RUNNER_TEMP/vcpkg"
+          & "$env:RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          "VCPKG_ROOT=$env:RUNNER_TEMP/vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\vcpkg\archives
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'extern/CommonLibF4/vcpkg.json') }}
+      - name: Configure
+        run: cmake --preset f4se
+      - name: Build
+        run: cmake --build --preset f4se --parallel
+      - name: Upload mod package
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuntimeFramework-mod
+          path: build-f4se/dist/
+
+  adapter-check:
+    name: F4SE adapter type-check (Linux, clang)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install toolchain
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang g++-mingw-w64-x86-64-win32 libfmt-dev libspdlog-dev libboost-dev
+      - name: Type-check adapter against CommonLibF4
+        run: tools/check_adapter.sh

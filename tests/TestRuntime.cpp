@@ -6,6 +6,7 @@
 
 #include "rff/CApi.h"
 #include "rff/Runtime.h"
+#include "rff/SelfTest.h"
 
 using namespace rff;
 using namespace rfftest;
@@ -257,4 +258,48 @@ TEST_CASE("C API: events, observers, tasks, rules, data")
 	api->RemoveObserver(obs);
 	SetApiRuntime(nullptr);
 	CHECK(!api->PublishCustomEvent("x", 0, 0, 0, 0, 0));
+}
+
+TEST_CASE("SelfTest: passes against a healthy (fake) game and reports host checks")
+{
+	Harness h;
+	auto player = MakeActor(0x14, 0, 12, false, { 0x13794 });
+	player.isPlayer = true;
+	player.race = 0x13746;
+	h.world.actors = { player, MakeActor(0xA1, 300, 4, true) };
+	h.world.inventories[0x14] = { { 0xF, 120 } };
+	h.runtime.OnDataLoaded();  // marks ready (autoLoad is off in the harness)
+
+	std::optional<SelfTestReport> report;
+	std::vector<SelfTestCheck> extra{
+		{ "host check ok", [](std::string& d) { d = "fine"; return true; } },
+		{ "host check throws", [](std::string&) -> bool { throw std::runtime_error("boom"); } },
+	};
+	RunSelfTest(h.runtime, extra, [&](const SelfTestReport& r) { report = r; });
+	CHECK(h.Until([&] { return report.has_value(); }));
+	for (const auto& i : report->items) {
+		if (!i.ok && i.name != "host check throws") {
+			std::cout << "         unexpected FAIL: " << i.name << ": " << i.detail << "\n";
+		}
+	}
+	CHECK_EQ(report->items.size() - report->Passed(), 1u);  // only the throwing host check fails
+	CHECK(report->Format().find("[FAIL] host check throws: threw: boom") != std::string::npos);
+	CHECK(report->Summary().find("passed") != std::string::npos);
+	// The self-test cleans up after itself.
+	CHECK(h.runtime.Rules().Find("rff.selftest") == nullptr);
+}
+
+TEST_CASE("SelfTest: reports failures when the game side is broken")
+{
+	Harness h;  // no actors at all: player snapshot and scan must fail
+	h.forms.plugins = { "SomethingElse.esm" };
+	std::optional<SelfTestReport> report;
+	RunSelfTest(h.runtime, {}, [&](const SelfTestReport& r) { report = r; });
+	CHECK(h.Until([&] { return report.has_value(); }));
+	CHECK(!report->AllPassed());
+	const auto text = report->Format();
+	CHECK(text.find("[FAIL] runtime ready") != std::string::npos);
+	CHECK(text.find("[FAIL] player snapshot") != std::string::npos);
+	CHECK(text.find("[FAIL] load order lookup") != std::string::npos);
+	CHECK(text.find("[PASS] event bus round trip") != std::string::npos);
 }

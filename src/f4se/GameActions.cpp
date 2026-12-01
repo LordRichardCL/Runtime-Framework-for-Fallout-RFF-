@@ -45,7 +45,6 @@ namespace rff::f4se
 			if (!bound) {
 				return Fail(c, "form is not an item");
 			}
-			// RE-CHECK: TESObjectREFR::AddObjectToContainer signature
 			ref->AddObjectToContainer(bound, nullptr, count, nullptr, RE::ITEM_REMOVE_REASON::kNone);
 			return true;
 		});
@@ -59,7 +58,7 @@ namespace rff::f4se
 			if (!ref || !bound || count <= 0) {
 				return Fail(c, "needs a valid ref, item form and positive count");
 			}
-			RE::TESObjectREFR::RemoveItemData data{ bound, count };  // RE-CHECK
+			RE::TESObjectREFR::RemoveItemData data{ bound, count };
 			data.reason = RE::ITEM_REMOVE_REASON::kNone;
 			ref->RemoveItem(data);
 			return true;
@@ -76,7 +75,6 @@ namespace rff::f4se
 					return Fail(c, "needs an actor ref and an ActorValueInfo 'av'");
 				}
 				const float v = c.action.Param("value", c.facts).AsFloat();
-				// RE-CHECK: ActorValueOwner API names
 				if (set) {
 					actor->SetActorValue(*info, v);
 				} else {
@@ -94,7 +92,7 @@ namespace rff::f4se
 			if (!g) {
 				return Fail(c, "needs a GlobalVariable 'form'");
 			}
-			g->SetValue(c.action.Param("value", c.facts).AsFloat());  // RE-CHECK
+			g->value = c.action.Param("value", c.facts).AsFloat();
 			return true;
 		});
 
@@ -104,7 +102,7 @@ namespace rff::f4se
 			if (text.empty()) {
 				return Fail(c, "needs 'text'");
 			}
-			RE::SendHUDMessage::ShowHUDMessage(text.c_str(), nullptr, false, false);  // RE-CHECK
+			RE::SendHUDMessage::ShowHUDMessage(text.c_str(), nullptr, false, false);
 			return true;
 		});
 

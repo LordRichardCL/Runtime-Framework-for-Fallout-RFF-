@@ -13,8 +13,8 @@ Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form a
 |---|---|---|---|---|---|---|---|
 | `Hit` (`CombatHit`) | aggressor | victim | weapon / spell source | damage (when hit data exists) | 1 | `projectile`, `damage`, `usesHitData` | `TESHitEvent` |
 | `Death` (`CombatDeath`) | killer | victim | — | — | — | — | `TESDeathEvent` (when fully dead) |
-| `EnterCombat` (`CombatStart`) | actor | combat target | — | — | combat state | — | `TESCombatEvent` |
-| `LeaveCombat` (`CombatEnd`) | actor | last target | — | — | 0 | — | `TESCombatEvent` |
+| `EnterCombat` (`CombatStart`) | actor | combat target | — | — | 1 | — | combat poller (loaded actors, 10×/s); fires again if the target changes |
+| `LeaveCombat` (`CombatEnd`) | actor | last target | — | — | 0 | — | combat poller (also when an actor unloads mid-fight) |
 | `ItemAdded` (`InventoryAdd`) ⊕ | giving container (or None) | receiving container | item base | — | count | — | `TESContainerChangedEvent` |
 | `ItemRemoved` (`InventoryRemove`) ⊕ | losing container | destination (or None) | item base | — | count | — | `TESContainerChangedEvent` |
 | `Equip` | actor | — | item base | — | 1 | — | `TESEquipEvent` |
@@ -27,13 +27,15 @@ Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form a
 | `CellLeave` | player | cell | — | — | — | — | `BGSActorCellEvent` |
 | `LocationChange` | old location | new location | player | — | — | — | poller (only while someone listens) |
 | `WeatherChange` | old weather | new weather | — | — | — | — | poller (only while someone listens) |
-| `QuestStageSet` | — | — | quest | — | stage | — | `TESQuestStageEvent` |
+| `QuestStageSet` | — | — | quest | — | new stage | — | watch poller (`WatchQuest`) |
 | `GlobalChanged` ⊕ | — | — | global | delta | new value (rounded) | — | watch poller (`WatchGlobal`) |
 | *your name* | as posted | as posted | as posted | as posted | as posted | — | `RFF:Runtime.PostEvent` / C API |
 
 ⊕ **Coalescable.** If several events with the same type, source, target and object are waiting at once (because the game is busy), they merge into one callback with summed value and count. Turn this off with `bCoalesce = false`.
 
 **Aux data** (`aiAux`) points into a ring buffer of `iAuxSlots` entries. Read it during the callback. A handle whose slot has been reused reads as expired, returning your default value, never another event's data.
+
+**Why some events are polled:** the CommonLibF4 build RFF targets has no usable engine event source for combat-state changes or quest stages on both runtimes. Sampling loaded actors 10 times a second costs a few microseconds and needs no hooks, so it is safe on 1.10.163 and Next-Gen alike.
 
 **Reserved named events:** `RFF_GameLoaded` is posted after every save load, with count = runtime version. Use it to re-arm timers and watches.
 

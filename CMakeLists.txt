@@ -29,6 +29,7 @@ add_library(rff_core STATIC
 	src/core/Rules.cpp
 	src/core/Runtime.cpp
 	src/core/CApi.cpp
+	src/core/SelfTest.cpp
 )
 target_include_directories(rff_core PUBLIC include)
 set_target_properties(rff_core PROPERTIES POSITION_INDEPENDENT_CODE ON)

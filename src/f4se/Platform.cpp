@@ -1,5 +1,7 @@
 #include "Platform.h"
 
+#include "Compat.h"
+
 namespace rff::f4se
 {
 	// ================================================================ scheduler
@@ -18,7 +20,7 @@ namespace rff::f4se
 		RE::BSScript::IVirtualMachine* VM()
 		{
 			auto* game = RE::GameVM::GetSingleton();
-			return game ? game->GetVM().get() : nullptr;  // RE-CHECK: GameVM accessor
+			return game ? game->GetVM().get() : nullptr;
 		}
 
 		// Papyrus Form argument from a FormID (None if it no longer exists).
@@ -47,7 +49,7 @@ namespace rff::f4se
 		auto& policy = vm->GetObjectHandlePolicy();
 
 		// Distinguish "object deleted" from "object exists but is not bound right now".
-		// The low 32 bits of a form handle are the FormID.  RE-CHECK: handle layout
+		// The low 32 bits of a form handle are the FormID.  VERIFY-IN-GAME: unloaded refs must read as Skipped, deleted ones as Gone
 		const auto formID = static_cast<FormID>(d.receiver.handle & 0xFFFFFFFFull);
 		if (!policy.IsHandleObjectAvailable(d.receiver.handle)) {
 			return LookupForm(formID) ? DeliveryResult::Skipped : DeliveryResult::ReceiverGone;
@@ -55,8 +57,6 @@ namespace rff::f4se
 
 		const auto& script = ScriptName(d.receiver.script);
 		bool ok = false;
-		// RE-CHECK: the variadic DispatchMethodCall helper packs arguments into
-		// BSScrapArray<Variable>; the callback may be null.
 		switch (d.kind) {
 		case DeliveryKind::Event:
 			{
@@ -87,12 +87,12 @@ namespace rff::f4se
 		const RE::TESFile* FindPlugin(std::string_view name)
 		{
 			auto* dh = RE::TESDataHandler::GetSingleton();
-			return dh ? dh->LookupModByName(name) : nullptr;  // RE-CHECK
+			return dh ? dh->LookupModByName(name) : nullptr;
 		}
 
 		bool IsLight(const RE::TESFile* file)
 		{
-			return file->IsLight();  // RE-CHECK: OG (1.10.163) supports ESL via smallFileCompileIndex
+			return file->IsLight();
 		}
 	}
 
@@ -125,7 +125,7 @@ namespace rff::f4se
 	std::optional<FormID> FormResolver::ResolveEditorID(std::string_view edid) const
 	{
 		// Fallout 4 only retains editor IDs for some form types at runtime.
-		auto* form = RE::TESForm::GetFormByEditorID(RE::BSFixedString(edid));  // RE-CHECK
+		auto* form = RE::TESForm::GetFormByEditorID(RE::BSFixedString(edid));
 		return form ? std::optional<FormID>(form->GetFormID()) : std::nullopt;
 	}
 
@@ -138,7 +138,7 @@ namespace rff::f4se
 			if (!form) {
 				return;
 			}
-			if (auto* kwForm = form->As<RE::BGSKeywordForm>()) {  // RE-CHECK: keyword form layout
+			if (auto* kwForm = form->As<RE::BGSKeywordForm>()) {
 				for (std::uint32_t i = 0; i < kwForm->numKeywords; ++i) {
 					if (auto* kw = kwForm->keywords[i]) {
 						out.push_back(kw->GetFormID());
@@ -160,7 +160,7 @@ namespace rff::f4se
 			return false;
 		}
 		out.ref = actor->GetFormID();
-		auto* base = actor->GetNPC();  // RE-CHECK
+		auto* base = compat::GetActorBase(actor);
 		out.base = IdOf(base);
 		out.race = IdOf(actor->race);
 		out.cell = IdOf(actor->parentCell);
@@ -173,7 +173,7 @@ namespace rff::f4se
 		out.level = actor->GetLevel();
 		out.dead = actor->IsDead(true);
 		out.inCombat = actor->IsInCombat();
-		out.hostileToPlayer = player && actor != player && actor->GetHostileToActor(player);  // RE-CHECK
+		out.hostileToPlayer = player && actor != player && actor->GetHostileToActor(player);
 		if (const auto* avs = RE::ActorValue::GetSingleton(); avs && avs->health) {
 			const float base_ = actor->GetPermanentActorValue(*avs->health);
 			const float cur = actor->GetActorValue(*avs->health);
@@ -186,7 +186,7 @@ namespace rff::f4se
 		out.keywords.erase(std::unique(out.keywords.begin(), out.keywords.end()), out.keywords.end());
 		out.factions.clear();
 		if (base) {
-			for (const auto& rank : base->factions) {  // RE-CHECK: TESActorBaseData::factions
+			for (const auto& rank : base->factions) {
 				if (rank.faction) {
 					out.factions.push_back(rank.faction->GetFormID());
 				}
@@ -205,7 +205,7 @@ namespace rff::f4se
 			return out;
 		}
 		out.reserve(lists->highActorHandles.size() + 1);
-		for (auto& handle : lists->highActorHandles) {  // RE-CHECK
+		for (auto& handle : lists->highActorHandles) {
 			if (auto actor = handle.get()) {
 				ActorSnapshot s;
 				if (FillActorSnapshot(actor.get(), player, s)) {
@@ -231,7 +231,7 @@ namespace rff::f4se
 		std::vector<FormID> out;
 		auto* form = LookupForm(id);
 		if (auto* ref = form ? form->As<RE::TESObjectREFR>() : nullptr) {
-			CollectKeywords(ref->GetObjectReference(), out);  // RE-CHECK: base object accessor
+			CollectKeywords(ref->GetObjectReference(), out);
 		} else {
 			CollectKeywords(form, out);
 		}
@@ -245,7 +245,6 @@ namespace rff::f4se
 		if (!ref || !ref->inventoryList) {
 			return out;
 		}
-		// RE-CHECK: BGSInventoryList item/stack layout
 		const RE::BSAutoReadLock lock{ ref->inventoryList->rwLock };
 		for (const auto& item : ref->inventoryList->data) {
 			std::int32_t count = 0;
@@ -267,7 +266,7 @@ namespace rff::f4se
 			out.Set("player.level", static_cast<std::int32_t>(player->GetLevel()));
 			out.Set("world.cell", FormRef{ IdOf(player->parentCell) });
 			out.Set("world.interior", player->parentCell && player->parentCell->IsInterior());
-			if (auto* loc = player->GetCurrentLocation()) {  // RE-CHECK
+			if (auto* loc = player->GetCurrentLocation()) {
 				out.Set("world.location", FormRef{ loc->GetFormID() });
 				std::vector<FormID> kws;
 				CollectKeywords(loc, kws);
@@ -276,12 +275,16 @@ namespace rff::f4se
 				}
 			}
 		}
-		if (auto* sky = RE::Sky::GetSingleton()) {  // RE-CHECK
+		if (auto* sky = compat::GetSky()) {
 			out.Set("world.weather", FormRef{ IdOf(sky->currentWeather) });
 		}
-		if (auto* cal = RE::Calendar::GetSingleton()) {  // RE-CHECK
-			out.Set("world.hour", cal->GetHoursPassed() - 24.0f * std::floor(cal->GetHoursPassed() / 24.0f));
-			out.Set("world.day", static_cast<std::int32_t>(cal->GetDaysPassed()));
+		if (auto* cal = RE::Calendar::GetSingleton()) {
+			if (cal->gameHour) {
+				out.Set("world.hour", cal->gameHour->GetValue());
+			}
+			if (cal->gameDaysPassed) {
+				out.Set("world.day", static_cast<std::int32_t>(cal->gameDaysPassed->GetValue()));
+			}
 		}
 	}
 }

@@ -17,8 +17,8 @@ int Function ReloadRuleFiles() native global
 ; Fire-and-forget; use RFF:Tasks.EvaluateRulesAsync to learn which rules matched.
 bool Function EvaluateRules(string asDomain, Form akSubject = None, Form akOther = None) native global
 
-Function RegisterForRuleCallbacks(ScriptObject akReceiver, string asDomain) native global
-Function UnregisterForRuleCallbacks(ScriptObject akReceiver, string asDomain) native global
+Function RegisterForRuleCallbacks(Var akReceiver, string asDomain) native global
+Function UnregisterForRuleCallbacks(Var akReceiver, string asDomain) native global
 
 int Function GetRuleCount() native global
 bool Function HasRule(string asRuleId) native global

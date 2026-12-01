@@ -18,7 +18,14 @@ The design comes from the project brief (*Fallout 4 Runtime Extension Framework*
 | 4 | Rule engine, data-driven logic | ✅ core + adapter |
 | 5 | Safety net and diagnostics | ✅ core + adapter |
 
-> **Honest status.** The engine-agnostic **core** (`include/rff`, `src/core`) builds on Windows and Linux and is covered by a 52-case test suite. The suite is also clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer. The **F4SE adapter** (`src/f4se`) is written against CommonLibF4 but has **not yet been compiled or run in-game**. Every engine structure it touches is marked `RE-CHECK` so it can be checked against the CommonLibF4 revision you pin. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 54 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
+>
+> The **F4SE adapter** (`src/f4se`) targets [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4) (MIT), pinned as a submodule. One DLL supports both **1.10.163 (OG / downgraded)** and **1.10.984+ (Next-Gen)**. Two checks run on every push:
+>
+> - every adapter file is type-checked against the real library headers (`tools/check_adapter.sh`);
+> - CI builds the actual DLL with MSVC.
+>
+> Every engine function it calls has an address for both runtimes. The adapter has **not yet been run in game**; [docs/TESTING.md](docs/TESTING.md) is the test plan, starting with a one-command self-test.
 
 ## For mod authors
 
@@ -43,7 +50,7 @@ What you get:
 
 | Script | What it's for |
 |---|---|
-| `RFF:Runtime` | Event registration (18 engine events plus your own named events), real-time timers, watches on actor values and globals, diagnostics |
+| `RFF:Runtime` | Event registration (18 engine events plus your own named events), real-time timers, watches on actor values, globals and quests, diagnostics, `RunSelfTest` |
 | `RFF:Tasks` | `ScanActors`, `FilterByKeyword`, `EvaluateRulesAsync`: the work runs on native threads and the result arrives in `OnRuntimeTaskComplete` |
 | `RFF:Data` | Named Map/Set/List/Queue containers shared across scripts and mods, atomic counters, saved with the game |
 | `RFF:Cache` | `IsInCombat`, `GetLastAttacker`, `GetActorsInCombat`, `GetItemCount`…, all kept up to date by the event bus |
@@ -92,6 +99,14 @@ Measured core overhead (Release build, `rff_bench`, Linux x64; this is the frame
 | Evaluate a 200-rule domain (2 conditions each) | ~17 µs |
 | Data set lookup with 200k elements | ~0.25 µs |
 
+## Trying it in game
+
+1. Download the **`RuntimeFramework-mod`** artifact from the latest CI run, or build it yourself (below).
+2. Install it alongside F4SE and Address Library.
+3. Load a save and run `cgf "RFF:Runtime.RunSelfTest"` in the console.
+
+[docs/TESTING.md](docs/TESTING.md) has the full checklist.
+
 ## Building
 
 Core and tests, on any platform:
@@ -108,17 +123,27 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-F4SE plugin (Windows, MSVC 2022, CommonLibF4 checkout):
+F4SE plugin (Windows, Visual Studio 2022, [vcpkg](https://github.com/microsoft/vcpkg) with `VCPKG_ROOT` set):
 
 ```bash
-cmake -S . -B build-f4se -G "Visual Studio 17 2022" -DRFF_BUILD_F4SE=ON -DRFF_BUILD_TESTS=OFF -DRFF_COMMONLIBF4_DIR=path/to/CommonLibF4
+git submodule update --init --recursive
 ```
 
 ```bash
-cmake --build build-f4se --config Release
+cmake --preset f4se
 ```
 
-The post-build step stages an installable mod at `build-f4se/dist/Data/`: the DLL, the INI, the example rules and the Papyrus sources. Compile the `.psc` files with the Creation Kit's Papyrus compiler; `RFF:Bootstrap` goes on an optional start-game-enabled quest in a small ESL.
+```bash
+cmake --build --preset f4se
+```
+
+The build stages an installable mod at `build-f4se/dist/Data/`: the DLL and PDB, the INI, the example rules and the Papyrus sources. Compile the `.psc` files with the Creation Kit's Papyrus compiler. `RFF:Bootstrap` goes on an optional start-game-enabled quest in a small ESL.
+
+Type-check the adapter on Linux without MSVC:
+
+```bash
+tools/check_adapter.sh
+```
 
 ## Repository layout
 
@@ -126,10 +151,12 @@ The post-build step stages an installable mod at `build-f4se/dist/Data/`: the DL
 include/rff/        core public headers (engine-agnostic)
 include/rff_api.h   C ABI for other native plugins
 src/core/           core implementation
-src/f4se/           F4SE/CommonLibF4 adapter: entry point, event sinks, pollers, Papyrus natives, game actions
+src/f4se/           F4SE adapter: entry point, event sinks, pollers, Papyrus natives, game actions, Compat.h
+extern/CommonLibF4  pinned alandtse/CommonLibF4 (OG + NG from one DLL)
+tools/              check_adapter.sh (type-checks src/f4se against CommonLibF4 on Linux)
 papyrus/Source/     RFF:* Papyrus API scripts;  papyrus/Examples/: sample mod script
 config/             RuntimeFramework.ini (documented defaults)
 data/rules/         example rule files (validated by the test suite)
 tests/  bench/      unit tests (no external deps) and micro-benchmarks
-docs/               architecture, events, rules, roadmap
+docs/               architecture, events, rules, testing plan, roadmap
 ```

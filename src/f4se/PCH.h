@@ -19,6 +19,9 @@
 
 using namespace std::literals;
 
-// "RE-CHECK" markers in this directory flag engine structure/field accesses
-// that should be verified against the pinned CommonLibF4 revision when bumping
-// it. Everything else here is plain C++ glue around the engine-agnostic core.
+// Engine API usage here is verified two ways (see tools/check_adapter.sh):
+//   1. syntax/type check of every adapter file against the pinned CommonLibF4
+//      headers, including all Papyrus binding template instantiations;
+//   2. every relocated engine function called has an address for BOTH runtimes
+//      (OG 1.10.163 and NG 1.10.984+); OG-only ones are wrapped in Compat.h.
+// "VERIFY-IN-GAME" marks behaviour only a running game can confirm.

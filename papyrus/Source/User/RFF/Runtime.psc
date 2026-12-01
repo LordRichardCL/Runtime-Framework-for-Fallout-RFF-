@@ -41,18 +41,18 @@ EndFunction
 ; LocationChange, WeatherChange, QuestStageSet, GlobalChanged.
 ; "On" prefixes and aliases ("OnHit", "CombatHit") are accepted.
 ; Registering twice is harmless. Returns false for unknown event types.
-bool Function RegisterForEvent(ScriptObject akReceiver, string asEventType) native global
+bool Function RegisterForEvent(Var akReceiver, string asEventType) native global
 
 ; Only deliver events whose source/target/object match (None = any).
-bool Function RegisterForEventFiltered(ScriptObject akReceiver, string asEventType, Form akSource = None, Form akTarget = None, Form akObject = None) native global
+bool Function RegisterForEventFiltered(Var akReceiver, string asEventType, Form akSource = None, Form akTarget = None, Form akObject = None) native global
 
 ; Receive mod-defined events posted with PostEvent (asName = "" receives all of them).
-bool Function RegisterForNamedEvent(ScriptObject akReceiver, string asName) native global
+bool Function RegisterForNamedEvent(Var akReceiver, string asName) native global
 
-bool Function UnregisterForEvent(ScriptObject akReceiver, string asEventType) native global
-bool Function UnregisterForNamedEvent(ScriptObject akReceiver, string asName) native global
+bool Function UnregisterForEvent(Var akReceiver, string asEventType) native global
+bool Function UnregisterForNamedEvent(Var akReceiver, string asName) native global
 ; Removes every event registration of this receiver. Returns how many were removed.
-int Function UnregisterForAllEvents(ScriptObject akReceiver) native global
+int Function UnregisterForAllEvents(Var akReceiver) native global
 
 ; Publish a mod-defined event. Delivered as OnRuntimeEvent(asName, ...) to receivers of
 ; RegisterForNamedEvent, ordered with all other events, rate-limited like everything else.
@@ -68,10 +68,10 @@ string Function GetAuxString(int aiAux, string asKey, string asDefault = "") nat
 ; Real-time timers independent of script frame budget. Re-starting an id replaces it.
 ; Delivered as OnRuntimeTimer(aiTimerID). Not saved: re-arm on "RFF_GameLoaded".
 
-bool Function StartRuntimeTimer(ScriptObject akReceiver, float afSeconds, int aiTimerID = 0) native global
-bool Function StartRuntimePeriodicTimer(ScriptObject akReceiver, float afInterval, int aiTimerID = 0) native global
-bool Function CancelRuntimeTimer(ScriptObject akReceiver, int aiTimerID = 0) native global
-int Function CancelAllRuntimeTimers(ScriptObject akReceiver) native global
+bool Function StartRuntimeTimer(Var akReceiver, float afSeconds, int aiTimerID = 0) native global
+bool Function StartRuntimePeriodicTimer(Var akReceiver, float afInterval, int aiTimerID = 0) native global
+bool Function CancelRuntimeTimer(Var akReceiver, int aiTimerID = 0) native global
+int Function CancelAllRuntimeTimers(Var akReceiver) native global
 
 ; --------------------------------------------------------------------------- watches
 ; Turn state without engine events into events (sampled 10x per second on the main thread).
@@ -83,6 +83,9 @@ bool Function UnwatchActorValue(Actor akActor, ActorValue akAV) native global
 ; Fires GlobalChanged (object = global, value = delta, count = new value rounded).
 bool Function WatchGlobal(GlobalVariable akGlobal) native global
 bool Function UnwatchGlobal(GlobalVariable akGlobal) native global
+; Fires QuestStageSet (object = quest, count = new stage) whenever the quest's current stage changes.
+bool Function WatchQuest(Quest akQuest) native global
+bool Function UnwatchQuest(Quest akQuest) native global
 
 ; ----------------------------------------------------------------------- diagnostics
 
@@ -92,3 +95,6 @@ string Function GetLoadLevel() native global
 string Function GetDiagnostics() native global
 ; Writes the report to Documents/My Games/Fallout4/F4SE/RuntimeFramework.log
 Function DumpDiagnostics() native global
+; Checks every subsystem against the live game; PASS/FAIL lines go to the log and a summary to
+; the HUD about a second later. From the console:  cgf "RFF:Runtime.RunSelfTest"
+string Function RunSelfTest() native global

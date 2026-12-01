@@ -1,9 +1,15 @@
-// Pollers for state that has no engine event. A low-priority worker timer asks
-// the main thread to sample every 100 ms; sampling is a handful of pointer
+// Pollers for state that has no usable engine event. A low-priority worker timer
+// asks the main thread to sample every 100 ms; sampling is a handful of pointer
 // reads, and events are only published on change.
+//
+//   * combat state of loaded ("high") actors -> EnterCombat / LeaveCombat
+//   * player location and sky weather        -> LocationChange / WeatherChange
+//   * watched actor values, globals, quests  -> ActorValueChange / GlobalChanged / QuestStageSet
 
 #include "EventSinks.h"
 #include "Platform.h"
+
+#include "Compat.h"
 
 namespace rff::f4se
 {
@@ -25,9 +31,24 @@ namespace rff::f4se
 			std::optional<float> last;
 		};
 
+		struct QuestWatch
+		{
+			FormID quest;
+			std::optional<std::uint16_t> last;
+		};
+
+		struct CombatState
+		{
+			bool inCombat{ false };
+			FormID target{ 0 };
+			bool seen{ false };
+		};
+
 		std::mutex g_mutex;
 		std::vector<AVWatch> g_avWatches;
 		std::vector<GlobalWatch> g_globalWatches;
+		std::vector<QuestWatch> g_questWatches;
+		std::unordered_map<FormID, CombatState> g_combat;  // main thread only
 		FormID g_lastWeather = 0;
 		FormID g_lastLocation = 0;
 		TaskId g_pollTask = 0;
@@ -45,13 +66,69 @@ namespace rff::f4se
 			GetRuntime().Events().Publish(e);
 		}
 
+		void PollCombat()
+		{
+			// Mark-and-sweep over the loaded actors: a state change publishes
+			// EnterCombat/LeaveCombat; an actor that left the high process list
+			// while in combat gets a final LeaveCombat.
+			auto* lists = RE::ProcessLists::GetSingleton();
+			if (!lists) {
+				return;
+			}
+			for (auto& [id, st] : g_combat) {
+				st.seen = false;
+			}
+			auto sample = [](RE::Actor* actor) {
+				if (!actor) {
+					return;
+				}
+				const FormID id = actor->GetFormID();
+				const bool inCombat = actor->IsInCombat() && !actor->IsDead(true);
+				FormID target = 0;
+				if (inCombat) {
+					if (auto t = actor->currentCombatTarget.get()) {
+						target = t->GetFormID();
+					}
+				}
+				auto [it, inserted] = g_combat.try_emplace(id);
+				auto& st = it->second;
+				st.seen = true;
+				if (inCombat && (!st.inCombat || st.target != target)) {
+					Publish(EventType::EnterCombat, id, target, 0, 0.0f, 1);
+				} else if (!inCombat && st.inCombat) {
+					Publish(EventType::LeaveCombat, id, st.target, 0, 0.0f, 0);
+				}
+				st.inCombat = inCombat;
+				st.target = target;
+			};
+			for (auto& handle : lists->highActorHandles) {
+				if (auto actor = handle.get()) {
+					sample(actor.get());
+				}
+			}
+			sample(RE::PlayerCharacter::GetSingleton());
+			for (auto it = g_combat.begin(); it != g_combat.end();) {
+				if (!it->second.seen) {
+					if (it->second.inCombat) {
+						Publish(EventType::LeaveCombat, it->first, it->second.target, 0, 0.0f, 0);
+					}
+					it = g_combat.erase(it);
+				} else {
+					++it;
+				}
+			}
+		}
+
 		void PollMainThread()
 		{
 			g_pollQueued = false;
 			auto& rt = GetRuntime();
 
+			// Combat feeds RFF:Cache even without direct subscribers, so it always runs.
+			PollCombat();
+
 			if (rt.Events().HasSubscribers(EventType::WeatherChange) || rt.Rules().HasTrigger(EventType::WeatherChange)) {
-				if (auto* sky = RE::Sky::GetSingleton()) {  // RE-CHECK
+				if (auto* sky = compat::GetSky()) {
 					const FormID w = IdOf(sky->currentWeather);
 					if (w != g_lastWeather) {
 						Publish(EventType::WeatherChange, g_lastWeather, w, 0, 0.0f);
@@ -62,7 +139,7 @@ namespace rff::f4se
 
 			if (rt.Events().HasSubscribers(EventType::LocationChange) || rt.Rules().HasTrigger(EventType::LocationChange)) {
 				if (auto* player = RE::PlayerCharacter::GetSingleton()) {
-					const FormID loc = IdOf(player->GetCurrentLocation());  // RE-CHECK
+					const FormID loc = IdOf(player->GetCurrentLocation());
 					if (loc != g_lastLocation) {
 						Publish(EventType::LocationChange, g_lastLocation, loc, player->GetFormID(), 0.0f);
 						g_lastLocation = loc;
@@ -91,12 +168,25 @@ namespace rff::f4se
 				if (!glob) {
 					continue;
 				}
-				const float v = glob->GetValue();  // RE-CHECK
+				const float v = glob->GetValue();
 				if (!g.last) {
 					g.last = v;
 				} else if (v != *g.last) {
 					Publish(EventType::GlobalChanged, 0, 0, g.global, v - *g.last, static_cast<std::int32_t>(std::lround(v)));
 					g.last = v;
+				}
+			}
+			for (auto& q : g_questWatches) {
+				auto* quest = LookupForm<RE::TESQuest>(q.quest);
+				if (!quest) {
+					continue;
+				}
+				const auto stage = quest->currentStage;
+				if (!q.last) {
+					q.last = stage;
+				} else if (stage != *q.last) {
+					Publish(EventType::QuestStageSet, 0, 0, q.quest, 0.0f, static_cast<std::int32_t>(stage));
+					q.last = stage;
 				}
 			}
 		}
@@ -129,6 +219,8 @@ namespace rff::f4se
 		std::lock_guard lock(g_mutex);
 		g_avWatches.clear();
 		g_globalWatches.clear();
+		g_questWatches.clear();
+		g_combat.clear();
 		g_lastWeather = 0;
 		g_lastLocation = 0;
 	}
@@ -175,5 +267,26 @@ namespace rff::f4se
 	{
 		std::lock_guard lock(g_mutex);
 		return std::erase_if(g_globalWatches, [&](const GlobalWatch& g) { return g.global == global; }) != 0;
+	}
+}
+
+namespace rff::f4se
+{
+	bool WatchQuest(FormID quest)
+	{
+		if (!quest) {
+			return false;
+		}
+		std::lock_guard lock(g_mutex);
+		if (std::none_of(g_questWatches.begin(), g_questWatches.end(), [&](const QuestWatch& q) { return q.quest == quest; })) {
+			g_questWatches.push_back({ quest, std::nullopt });
+		}
+		return true;
+	}
+
+	bool UnwatchQuest(FormID quest)
+	{
+		std::lock_guard lock(g_mutex);
+		return std::erase_if(g_questWatches, [&](const QuestWatch& q) { return q.quest == quest; }) != 0;
 	}
 }

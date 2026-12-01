@@ -1,0 +1,29 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "core",
+      "displayName": "Core + tests (any platform)",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "RFF_BUILD_TESTS": "ON" }
+    },
+    {
+      "name": "f4se",
+      "displayName": "F4SE plugin DLL (Windows, MSVC, vcpkg)",
+      "binaryDir": "${sourceDir}/build-f4se",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "RFF_BUILD_F4SE": "ON",
+        "RFF_BUILD_TESTS": "OFF",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "core", "configurePreset": "core" },
+    { "name": "f4se", "configurePreset": "f4se", "configuration": "Release" }
+  ]
+}

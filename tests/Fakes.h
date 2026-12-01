@@ -151,6 +151,7 @@ namespace rfftest
 		void CaptureWorldFacts(rff::FactSet& out) override
 		{
 			out.Set("world.hour", 13.5f);
+			out.Set("world.cell", rff::FormRef{ 0x0001F2A3 });
 			out.Set("player.level", playerLevel);
 		}
 

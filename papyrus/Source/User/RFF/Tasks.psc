@@ -10,15 +10,15 @@ Scriptname RFF:Tasks Native Hidden
  threads, so a scan of every loaded actor costs Papyrus a single call.}
 
 ; Loaded actors around the player, nearest first. Results are Actors.
-int Function ScanActors(ScriptObject akReceiver, float afMaxDistance = 0.0, Keyword akKeyword = None, Faction akFaction = None, bool abOnlyHostile = false, bool abOnlyInCombat = false, bool abIncludeDead = false, int aiMaxResults = 128) native global
+int Function ScanActors(Var akReceiver, float afMaxDistance = 0.0, Keyword akKeyword = None, Faction akFaction = None, bool abOnlyHostile = false, bool abOnlyInCombat = false, bool abIncludeDead = false, int aiMaxResults = 128) native global
 
 ; Keeps (or drops, with abKeepMatches = false) forms carrying the keyword. References are
 ; checked through their base object. Results are Forms.
-int Function FilterByKeyword(ScriptObject akReceiver, Form[] akForms, Keyword akKeyword, bool abKeepMatches = true) native global
+int Function FilterByKeyword(Var akReceiver, Form[] akForms, Keyword akKeyword, bool abKeepMatches = true) native global
 
 ; Evaluates a rule domain (see RFF:Rules) for a subject. Results are matched rule ids (strings).
 ; abExecute = true also runs the matched rules' actions on the main thread.
-int Function EvaluateRulesAsync(ScriptObject akReceiver, string asDomain, Form akSubject = None, Form akOther = None, bool abExecute = true) native global
+int Function EvaluateRulesAsync(Var akReceiver, string asDomain, Form akSubject = None, Form akOther = None, bool abExecute = true) native global
 
 bool Function Cancel(int aiTaskID) native global
 

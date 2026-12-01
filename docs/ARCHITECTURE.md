@@ -11,7 +11,8 @@ RFF is a **parallel runtime**. Engine events and Papyrus requests enter it, it d
 │ F4SE adapter (src/f4se) — the only engine-specific code                    │
 │   Plugin.cpp     entry points, lifecycle, co-save, C API broadcast         │
 │   EventSinks.cpp BSTEventSink<T> → rff::Event                              │
-│   Pollers.cpp    weather / location / watched AVs & globals (no events)    │
+│   Pollers.cpp    combat state, weather, location, watched AVs/globals/quests│
+│   Compat.h       dual-runtime wrappers for OG-only library accessors       │
 │   Platform.cpp   IPapyrusSink, IMainThreadScheduler, IFormResolver,        │
 │                  IWorldProvider implementations                            │
 │   GameActions    AddItem, RemoveItem, Mod/SetActorValue, SetGlobal, Notify │
@@ -97,5 +98,6 @@ Handles and FormIDs are remapped on load, so load-order changes and removed plug
 ## Compatibility stance
 
 - No engine code is patched and no VM internals are hooked. Everything goes through public F4SE interfaces and CommonLibF4 types, so the plugin coexists with Buffout 4, PapyrusUtil-style libraries, MCM and anything else that does the same.
-- The primary target is the 1.10.163 runtime, the "OG" version that downgraders restore. Supporting Next-Gen is a matter of building against an NG-capable CommonLibF4 and adding the `F4SEPlugin_Version` export (see the roadmap).
+- One DLL serves both the 1.10.163 runtime (the "OG" version that downgraders restore, loaded through `F4SEPlugin_Query`) and Next-Gen 1.10.984+ (loaded through `F4SEPlugin_Version`). [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4) resolves every engine address per runtime from the Address Library. The few upstream accessors that only carry an OG address are wrapped in `src/f4se/Compat.h`.
+- Combat-state changes and quest stages are sampled on the main thread (10×/s, a few microseconds) rather than taken from engine events. That library has no usable dual-runtime event source for them, and sampling needs no hooks.
 - Older hardware is respected: worker count scales down to one, all buffers are bounded, and the per-frame budget shrinks automatically when the main thread is struggling.

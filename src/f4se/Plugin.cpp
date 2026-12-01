@@ -37,7 +37,7 @@ namespace rff::f4se
 			for (const auto type : kRecordTypes) {
 				const auto bytes = g_runtime->SaveRecord(type);
 				if (!s->OpenRecord(type, kRecordVersion) ||
-					!s->WriteRecordData(bytes.data(), static_cast<std::uint32_t>(bytes.size()))) {  // RE-CHECK
+					!s->WriteRecordData(bytes.data(), static_cast<std::uint32_t>(bytes.size()))) {
 					log::error("Serialization: failed to write record {:08X}", type);
 				}
 			}
@@ -50,11 +50,11 @@ namespace rff::f4se
 				return;
 			}
 			auto remapForm = [s](FormID id) -> std::optional<FormID> {
-				auto r = s->ResolveFormID(id);  // RE-CHECK: returns std::optional
+				auto r = s->ResolveFormID(id);
 				return r ? std::optional<FormID>(*r) : std::nullopt;
 			};
 			auto remapHandle = [s](VMHandle h) -> std::optional<VMHandle> {
-				auto r = s->ResolveHandle(h);  // RE-CHECK
+				auto r = s->ResolveHandle(h);
 				return r ? std::optional<VMHandle>(*r) : std::nullopt;
 			};
 			std::uint32_t type, version, length;
@@ -110,11 +110,11 @@ namespace rff::f4se
 				{
 					// Hand our C API to every listener ("RuntimeFramework" sender).
 					auto* api = const_cast<RFF_API_V1*>(GetApi());
-					F4SE::GetMessagingInterface()->Dispatch(RFF_MESSAGE_INTERFACE, api, sizeof(RFF_API_V1), nullptr);  // RE-CHECK
+					F4SE::GetMessagingInterface()->Dispatch(RFF_MESSAGE_INTERFACE, api, sizeof(RFF_API_V1), nullptr);
 					break;
 				}
 			case F4SE::MessagingInterface::kGameDataReady:
-				// RE-CHECK: data pointer is non-null when data finished loading
+				// F4SE sends kGameDataReady with data = true when loading finished, false when unloading
 				if (msg->data) {
 					OnGameDataReady();
 				}
@@ -138,7 +138,7 @@ namespace rff::f4se
 
 		void InitLogging()
 		{
-			auto dir = F4SE::log::log_directory();  // RE-CHECK
+			auto dir = F4SE::log::log_directory();
 			if (dir) {
 				const auto path = (*dir / "RuntimeFramework.log").string();
 				log::OpenFile(path);
@@ -192,8 +192,27 @@ namespace rff::f4se
 }
 
 // ------------------------------------------------------------------- exports
+//
+// One DLL serves both runtimes:
+//   * OG  (1.10.163, F4SE 0.6.x) calls F4SEPlugin_Query, then F4SEPlugin_Load.
+//   * NG  (1.10.984+, F4SE 0.7.x) reads F4SEPlugin_Version, then F4SEPlugin_Load.
+// Addresses come from the Address Library through CommonLibF4's dual
+// RelocationIDs; nothing here hardcodes an offset.
 
-extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
+F4SE_EXPORT constinit auto F4SEPlugin_Version = []() noexcept {
+	F4SE::PluginVersionData v{};
+	v.PluginVersion({ rff::kVersionMajor, rff::kVersionMinor, rff::kVersionPatch, 0 });
+	v.PluginName(rff::kPluginName);
+	v.AuthorName("Runtime Framework for Fallout contributors");
+	v.UsesAddressLibrary(true);
+	v.UsesSigScanning(false);
+	v.IsLayoutDependent(true);
+	v.HasNoStructUse(false);
+	v.CompatibleVersions({ F4SE::RUNTIME_LATEST });
+	return v;
+}();
+
+F4SE_EXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
 {
 	a_info->infoVersion = F4SE::PluginInfo::kVersion;
 	a_info->name = rff::kPluginName;
@@ -202,16 +221,11 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a
 	if (a_f4se->IsEditor()) {
 		return false;
 	}
-	// Primary target: 1.10.163 ("OG", the version downgraders restore). Address
-	// Library / CommonLibF4 provide offsets; nothing here hardcodes addresses.
-	const auto ver = a_f4se->RuntimeVersion();
-	if (ver < F4SE::RUNTIME_1_10_162) {  // RE-CHECK: constant name
-		return false;
-	}
-	return true;
+	// OG path only: the downgraded 1.10.163 runtime ("OG") and its neighbours.
+	return a_f4se->RuntimeVersion() >= F4SE::RUNTIME_1_10_162;
 }
 
-extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f4se)
+F4SE_EXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f4se)
 {
 	return rff::f4se::Load(a_f4se);
 }
