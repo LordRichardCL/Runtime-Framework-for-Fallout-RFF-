@@ -196,3 +196,143 @@ iReportIntervalSeconds = 0
 	CHECK(rt.Monitor().Level() == LoadLevel::Critical);
 	CHECK(rt.Backpressure().Level() == LoadLevel::Normal);
 }
+
+#include "rff/CApi.h"
+#include "rff/StormDetector.h"
+
+namespace
+{
+	Event Ev(EventType t, FormID src, FormID tgt, FormID obj = 0, TimePoint ts = {})
+	{
+		Event e;
+		e.type = t;
+		e.source = src;
+		e.target = tgt;
+		e.object = obj;
+		e.timestamp = ts;
+		return e;
+	}
+}
+
+TEST_CASE("Storms: a hit burst on one target is a storm; coalescing estimate per 100 ms window")
+{
+	StormDetector d({ 30 });
+	const auto t0 = Clock::now();
+	// 300 hits in one second from the same attacker + weapon on actor 0xA1.
+	for (int i = 0; i < 300; ++i) {
+		d.Observe(Ev(EventType::Hit, 0x14, 0xA1, 0xBEEF), t0 + std::chrono::microseconds(i * 3300));
+	}
+	// 10 hits on another actor: below threshold, not a storm.
+	for (int i = 0; i < 10; ++i) {
+		d.Observe(Ev(EventType::Hit, 0x14, 0xB2, 0xBEEF), t0 + std::chrono::milliseconds(i * 50));
+	}
+	// Non-candidate events are ignored entirely.
+	d.Observe(Ev(EventType::Death, 0x14, 0xA1), t0);
+	d.Flush(t0 + 1s);
+	const auto top = d.Top(10);
+	CHECK_EQ(top.size(), 1u);
+	CHECK(top[0].type == EventType::Hit && top[0].target == 0xA1u);
+	CHECK_EQ(top[0].events, 300u);
+	CHECK_EQ(top[0].peakPerSecond, 300u);
+	CHECK_EQ(top[0].wouldDeliver, 10u);  // one merged delivery per 100 ms window
+	CHECK(top[0].Reduction() > 0.95);
+	CHECK(d.Report().find("phase 2 dry run, nothing changed") != std::string::npos);
+	CHECK(d.ConsumeActivity());
+}
+
+TEST_CASE("Storms: distinct attackers are not merged; inventory and equips key on the right ref")
+{
+	StormDetector d({ 30 });
+	const auto t0 = Clock::now();
+	for (int i = 0; i < 60; ++i) {  // 60 different attackers, same moment
+		d.Observe(Ev(EventType::Hit, 0x1000 + i, 0xA1, 0xBEEF), t0);
+	}
+	for (int i = 0; i < 50; ++i) {  // container 0xC0 loses junk to the player
+		d.Observe(Ev(EventType::ItemRemoved, 0xC0, 0x14, 0xF00D), t0);
+	}
+	d.Flush(t0 + 1s);
+	const auto top = d.Top(10);
+	CHECK_EQ(top.size(), 2u);
+	const auto hit = std::find_if(top.begin(), top.end(), [](const StormRecord& r) { return r.type == EventType::Hit; });
+	CHECK_EQ(hit->wouldDeliver, 60u);  // nothing to merge: every attacker matters
+	const auto inv = std::find_if(top.begin(), top.end(), [](const StormRecord& r) { return r.type == EventType::ItemRemoved; });
+	CHECK(inv->target == 0xC0u);       // the container the script is attached to
+	CHECK_EQ(inv->wouldDeliver, 1u);
+}
+
+TEST_CASE("Storms: Tick closes a stale window")
+{
+	StormDetector d({ 5 });
+	const auto t0 = Clock::now();
+	for (int i = 0; i < 20; ++i) {
+		d.Observe(Ev(EventType::MagicEffectApply, 0x14, 0xA1, 0xE1), t0);
+	}
+	d.Tick(t0 + 500ms);
+	CHECK_EQ(d.StormWindows(), 0u);
+	d.Tick(t0 + 2s);
+	CHECK_EQ(d.StormWindows(), 1u);
+}
+
+TEST_CASE("Storms: runtime integration via the bus, report section")
+{
+	Config c;
+	c.eventBus.dispatchIntervalMs = 1;
+	c.tasks.workerThreads = 1;
+	c.rules.autoLoad = false;
+	c.stabilization.enableMonitor = true;
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	FakeWorld world;
+	Runtime rt(c);
+	rt.Initialize({ &sink, &sched, &forms, &world });
+	rt.Start();
+	const auto t0 = Clock::now();
+	for (int i = 0; i < 100; ++i) {
+		rt.Events().Publish(Ev(EventType::Hit, 0x14, 0xA1, 0xBEEF, t0));
+	}
+	CHECK(sched.RunUntil([&] { return rt.LastEvent().name == "Hit"; }));
+	std::this_thread::sleep_for(20ms);
+	rt.Storms().Flush(t0 + 1s);
+	const auto report = rt.StabilizationReport();
+	CHECK(report.find("Papyrus VM:") != std::string::npos);
+	CHECK(report.find("Event storms") != std::string::npos);
+	CHECK(report.find("Hit") != std::string::npos);
+	rt.Shutdown();
+
+	Config off;
+	Runtime quiet(off);
+	CHECK(quiet.StabilizationReport().empty());
+}
+
+TEST_CASE("Events 0.6: names, C API values are stable, FormDeleted purges caches")
+{
+	CHECK(ParseEventType("OnActivate") == EventType::Activate);
+	CHECK(ParseEventType("EnterSneaking") == EventType::SneakStart);
+	CHECK(ParseEventType("OnMagicEffectApply") == EventType::MagicEffectApply);
+	CHECK(GetEventTypeInfo(EventType::MagicEffectApply).coalescable);
+	// Existing values must never move (other plugins compile against them).
+	CHECK_EQ(static_cast<int>(RFF_EVENT_HIT), 0);
+	CHECK_EQ(static_cast<int>(RFF_EVENT_CUSTOM), 18);
+	CHECK_EQ(static_cast<int>(EventType::Custom), 18);
+	CHECK_EQ(static_cast<int>(RFF_EVENT_ACTIVATE), static_cast<int>(EventType::Activate));
+	CHECK_EQ(static_cast<int>(RFF_EVENT_FORM_DELETED), static_cast<int>(EventType::FormDeleted));
+
+	Config c;
+	c.eventBus.dispatchIntervalMs = 1;
+	c.tasks.workerThreads = 1;
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	FakeWorld world;
+	Runtime rt(c);
+	rt.Initialize({ &sink, &sched, &forms, &world });
+	rt.Start();
+	rt.Inventory().Seed(0xC0, { { 0xF, 3 } });
+	rt.Events().Publish(Ev(EventType::Hit, 0x14, 0xA1));
+	CHECK(sched.RunUntil([&] { return rt.ActorCache().Get(0xA1).has_value(); }));
+	rt.Events().Publish(Ev(EventType::FormDeleted, 0, 0, 0xA1));
+	rt.Events().Publish(Ev(EventType::FormDeleted, 0, 0, 0xC0));
+	CHECK(sched.RunUntil([&] { return !rt.ActorCache().Get(0xA1).has_value() && !rt.Inventory().IsTracked(0xC0); }));
+	rt.Shutdown();
+}

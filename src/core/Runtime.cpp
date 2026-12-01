@@ -19,7 +19,8 @@ namespace rff
 
 	Runtime::Runtime(Config config) :
 		_config(std::move(config)),
-		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended })
+		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended }),
+		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold })
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
 		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);
@@ -71,9 +72,13 @@ namespace rff
 			if (_config.general.enableProfiling && ticks % 6 == 0) {
 				LogDiagnostics();
 			}
+			if (_config.stabilization.enableMonitor) {
+				_storms.Tick(Clock::now());
+			}
 			const auto every = _config.stabilization.reportIntervalSeconds / 10;
-			if (_config.stabilization.enableMonitor && every > 0 && ticks % static_cast<int>(every) == 0 && _monitor.ConsumeActivity()) {
-				const auto report = _monitor.Report();
+			if (_config.stabilization.enableMonitor && every > 0 && ticks % static_cast<int>(every) == 0 &&
+				(_monitor.ConsumeActivity() | _storms.ConsumeActivity())) {
+				const auto report = StabilizationReport();
 				for (auto line : Split(report, '\n')) {
 					if (!line.empty()) {
 						log::info("Stabilization: {}", line);
@@ -263,12 +268,22 @@ namespace rff
 	void Runtime::InstallObservers()
 	{
 		_bus->AddObserver([this](const Event& e) {
+			if (e.type == EventType::FormDeleted) {
+				// A deleted reference must never be served from a cache again.
+				_actorCache.Forget(e.object);
+				_inventory.Untrack(e.object);
+			}
 			_actorCache.Observe(e);
 			_inventory.Observe(e);
 			_lastEventCustom.store(e.custom, std::memory_order_relaxed);
 			_lastEventTicks.store((e.timestamp == TimePoint{} ? Clock::now() : e.timestamp).time_since_epoch().count(), std::memory_order_relaxed);
 			_lastEventType.store(static_cast<std::uint32_t>(e.type) + 1, std::memory_order_relaxed);
 		});
+		if (_config.stabilization.enableMonitor && _config.stabilization.stormDryRun) {
+			_bus->AddObserver([this](const Event& e) {
+				_storms.Observe(e, e.timestamp == TimePoint{} ? Clock::now() : e.timestamp);
+			});
+		}
 		if (!_config.debug.traceEvents.empty()) {
 			std::vector<std::string> unknown;
 			_trace = ParseTraceList(_config.debug.traceEvents, &unknown);
@@ -360,6 +375,18 @@ namespace rff
 
 	// ================================================= passive stabilization
 
+	std::string Runtime::StabilizationReport() const
+	{
+		if (!_config.stabilization.enableMonitor) {
+			return {};
+		}
+		std::string r = _monitor.Report(15);
+		if (_config.stabilization.stormDryRun) {
+			r += _storms.Report(10);
+		}
+		return r;
+	}
+
 	void Runtime::OnVMStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects)
 	{
 		const auto before = _monitor.Level();
@@ -378,8 +405,20 @@ namespace rff
 		const auto dumps = _monitor.Stats().stackDumps;
 		_monitor.OnLog(severity, message, Clock::now());
 		if (_monitor.Stats().stackDumps != dumps) {
-			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); offending scripts are summarized "
-					  "in the next Stabilization report", _monitor.Stats().suspended);
+			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); full report follows in ~3 s",
+				_monitor.Stats().suspended);
+			// Give the VM time to log the dumped stacks, then write the full report.
+			if (_started) {
+				_tasks->Schedule(std::chrono::seconds(3), [this](TaskContext&) {
+					_storms.Tick(Clock::now());
+					const auto report = StabilizationReport();
+					for (auto line : Split(report, '\n')) {
+						if (!line.empty()) {
+							log::warn("Stabilization (stack dump): {}", line);
+						}
+					}
+				}, TaskPriority::Low);
+			}
 		}
 	}
 
@@ -686,9 +725,7 @@ namespace rff
 		s += std::format("rules: {} active, {} overrides, trigger runs {}, trigger throttled {}\n", _rules.Count(), _rules.OverrideCount(),
 			_triggerRuns.load(), _triggerThrottled.load());
 		s += _profiler.Report();
-		if (_config.stabilization.enableMonitor) {
-			s += _monitor.Report();
-		}
+		s += StabilizationReport();
 		return s;
 	}
 

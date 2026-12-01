@@ -21,7 +21,7 @@ namespace rff
 
 	struct StatusSnapshot
 	{
-		std::string text;   // e.g. "RFF 0.5.0 | OK | Normal | 42 ev/s | test 14/14"
+		std::string text;   // e.g. "RFF 0.6.0 | OK | Normal | 42 ev/s | test 14/14"
 		HealthLevel level{ HealthLevel::Ok };
 		std::uint32_t color{ 0 };  // RGB from the indicator config for `level`
 	};

@@ -19,6 +19,8 @@ What it does with that:
 - **Detects stack dumps as they happen**, logs them, and lists the scripts whose stacks were dumped.
 - **Attributes errors to scripts.** Each error is charged to the innermost script on its stack (e.g. `MyMod:CompanionAliasScript.OnHit()`), so the report names the *mods* responsible.
 - **Throttles RFF's own deliveries** (`bFeedBackpressure`). When the VM is stressed, RFF releases fewer of its own Papyrus callbacks, so it never adds to the problem. Other mods are not touched.
+- **Writes the full report automatically** about 3 seconds after any stack dump.
+- **Exposes live VM health to Papyrus:** `GetVMSuspendedStacks`, `GetVMRunningStacks`, `GetStackDumpCount`, `GetVMLoadLevel` and `GetEventStormSeconds`.
 - **Reports it:**
   - the indicator shows `| VM 12/3 dumps 1`, and a `STACK DUMP` state for a minute after a dump;
   - the console command `cgf "RFF:Runtime.GetPapyrusReport"`;
@@ -33,6 +35,22 @@ What it does with that:
 - Everything is guarded against exceptions.
 
 Turn it on with `[Stabilization] bEnablePapyrusMonitor = true`.
+
+## Phase 2 dry run: event storm detection (implemented)
+
+This step needs no hooks either. The engine events RFF already receives (hits, magic effects, item transfers, activations and equips) are the same events the VM fans out to scripts as `OnHit`, `OnMagicEffectApply`, `OnItemAdded` and so on.
+
+The storm detector finds **storms**: at least `iStormThreshold` events per second on one target, the classic cause of script lag. For each storm it computes what phase 2's coalescing *would* deliver if identical (source, object) events within 100 ms were merged. Distinct attackers or items are never merged.
+
+The report section reads like this:
+
+```
+Event storms (phase 2 dry run, nothing changed): 14 storm-seconds, 5210 events; coalescing would deliver 640 (88% fewer)
+  Hit               on 0x0001A2B3: peak  340/s over   9 s,   3020 events ->    210 (93% fewer)
+  MagicEffectApply  on 0x00000014: peak  120/s over   5 s,   2190 events ->    430 (80% fewer)
+```
+
+This turns "phase 2 would help" from a guess into a number for each modlist. It's on with the monitor (`bStormDryRun`).
 
 ## Phase 2: Active mitigation (planned; needs phase 1 data)
 

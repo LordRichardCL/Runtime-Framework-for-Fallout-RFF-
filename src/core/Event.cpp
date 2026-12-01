@@ -25,6 +25,12 @@ namespace rff
 			{ EventType::QuestStageSet, "QuestStageSet", "QuestStage", C::Quest, false },
 			{ EventType::GlobalChanged, "GlobalChanged", "GlobalChange", C::Quest, true },
 			{ EventType::Custom, "Custom", "ModEvent", C::Custom, false },
+			{ EventType::Activate, "Activate", "Activated", C::World, false },
+			{ EventType::MagicEffectApply, "MagicEffectApply", "EffectApplied", C::Combat, true },
+			{ EventType::FurnitureEnter, "FurnitureEnter", "SitDown", C::Actor, false },
+			{ EventType::FurnitureExit, "FurnitureExit", "GetUp", C::Actor, false },
+			{ EventType::SneakStart, "SneakStart", "EnterSneaking", C::Actor, false },
+			{ EventType::FormDeleted, "FormDeleted", "FormDelete", C::World, false },
 		} };
 
 		static_assert([] {

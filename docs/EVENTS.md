@@ -29,6 +29,12 @@ Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form a
 | `WeatherChange` | old weather | new weather | — | — | — | — | poller (only while someone listens) |
 | `QuestStageSet` | — | — | quest | — | new stage | — | watch poller (`WatchQuest`) |
 | `GlobalChanged` ⊕ | — | — | global | delta | new value (rounded) | — | watch poller (`WatchGlobal`) |
+| `Activate` (`Activated`) | activator | activated ref | its base form | — | — | — | `TESActivateEvent` |
+| `MagicEffectApply` (`EffectApplied`) ⊕ | caster | target | magic effect | — | 1 | — | `TESMagicEffectApplyEvent` |
+| `FurnitureEnter` (`SitDown`) | actor | furniture ref | furniture base | — | — | — | `TESFurnitureEvent` |
+| `FurnitureExit` (`GetUp`) | actor | furniture ref | furniture base | — | — | — | `TESFurnitureEvent` |
+| `SneakStart` (`EnterSneaking`) | actor | — | — | — | — | — | `TESEnterSneakingEvent` |
+| `FormDeleted` | — | — | deleted form | — | — | — | `TESFormDeleteEvent`; RFF also drops the form from its caches |
 | *your name* | as posted | as posted | as posted | as posted | as posted | — | `RFF:Runtime.PostEvent` / C API |
 
 ⊕ **Coalescable.** If several events with the same type, source, target and object are waiting at once (because the game is busy), they merge into one callback with summed value and count. Turn this off with `bCoalesce = false`.

@@ -105,6 +105,8 @@ namespace rff
 			bool feedBackpressure{ true };            // RFF throttles its own deliveries on real VM load
 			std::uint32_t reportIntervalSeconds{ 60 };// log a summary when something happened (0 = never)
 			std::uint32_t maxLogParsePerSecond{ 200 };// beyond this, log events are only counted
+			bool stormDryRun{ true };                 // with the monitor: report event storms phase 2 would damp
+			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm
 		} stabilization;
 
 		struct Rules

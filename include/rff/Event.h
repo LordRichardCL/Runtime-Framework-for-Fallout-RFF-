@@ -43,6 +43,13 @@ namespace rff
 		GlobalChanged,
 		// Free-form events posted by mods through the API (RFF:Runtime.PostEvent / C API).
 		Custom,
+		// Added in 0.6 (appended after Custom so existing C API values stay stable).
+		Activate,
+		MagicEffectApply,
+		FurnitureEnter,
+		FurnitureExit,
+		SneakStart,
+		FormDeleted,
 
 		kCount
 	};

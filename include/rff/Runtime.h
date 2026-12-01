@@ -26,6 +26,7 @@
 #include "rff/Rules.h"
 #include "rff/Safety.h"
 #include "rff/Serialization.h"
+#include "rff/StormDetector.h"
 #include "rff/TaskManager.h"
 #include "rff/Version.h"
 
@@ -92,6 +93,9 @@ namespace rff
 		BackpressureMonitor& Backpressure() noexcept { return *_backpressure; }
 		const PlatformServices& Services() const noexcept { return _services; }
 		PapyrusMonitor& Monitor() noexcept { return _monitor; }
+		StormDetector& Storms() noexcept { return _storms; }
+		// Papyrus monitor + storm dry-run report ("" when stabilization is off).
+		[[nodiscard]] std::string StabilizationReport() const;
 
 		// ------------------------------------------------- passive stabilization
 		// Feed from the VM's StatsEvent / LogEvent (any thread).
@@ -178,6 +182,7 @@ namespace rff
 		RuleEngine _rules;
 		ActionRegistry _actions;
 		PapyrusMonitor _monitor;
+		StormDetector _storms;
 		ActorStateCache _actorCache;
 		InventoryCache _inventory;
 		FormListCache _keywords;

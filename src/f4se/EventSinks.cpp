@@ -215,6 +215,60 @@ namespace rff::f4se
 			}
 		};
 
+
+		// ----------------------------------------------------- added in 0.6
+
+#define RFF_GUARDED_SINK(Name, EventT, BODY)                                                       \
+	struct Name final : RE::BSTEventSink<EventT>                                                   \
+	{                                                                                              \
+		Control ProcessEvent(const EventT& e, RE::BSTEventSource<EventT>*) override                \
+		{                                                                                          \
+			try {                                                                                  \
+				BODY                                                                               \
+			} catch (const std::exception& ex) {                                                   \
+				SinkFailed(#Name, ex.what());                                                      \
+			} catch (...) {                                                                        \
+				SinkFailed(#Name, "unknown exception");                                           \
+			}                                                                                      \
+			return Control::kContinue;                                                             \
+		}                                                                                          \
+	};
+
+		FormID BaseOf(const RE::NiPointer<RE::TESObjectREFR>& ref)
+		{
+			return ref ? IdOf(ref->GetObjectReference()) : 0;
+		}
+
+		// Activate: source = activator, target = activated ref, object = its base form.
+		RFF_GUARDED_SINK(ActivateSink, RE::TESActivateEvent,
+			Publish(EventType::Activate, Id(e.actionRef), Id(e.objectActivated), BaseOf(e.objectActivated));)
+
+		// MagicEffectApply: source = caster, target = target, object = magic effect.
+		RFF_GUARDED_SINK(MagicEffectSink, RE::TESMagicEffectApplyEvent,
+			Publish(EventType::MagicEffectApply, Id(e.caster), Id(e.target), e.magicEffectFormID, 0.0f, 1);)
+
+		// FurnitureEnter/Exit: source = actor, target = furniture ref, object = furniture base.
+		// kEnter is 0 (not a bit), so only IsExit() is meaningful.
+		RFF_GUARDED_SINK(FurnitureSink, RE::TESFurnitureEvent,
+			Publish(e.IsExit() ? EventType::FurnitureExit : EventType::FurnitureEnter, Id(e.actor), Id(e.targetFurniture),
+				BaseOf(e.targetFurniture));)
+
+		// SneakStart: source = actor.
+		RFF_GUARDED_SINK(SneakSink, RE::TESEnterSneakingEvent, Publish(EventType::SneakStart, Id(e.actor), 0);)
+
+		// FormDeleted: object = the deleted form (also purges RFF's caches).
+		RFF_GUARDED_SINK(FormDeleteSink, RE::TESFormDeleteEvent, Publish(EventType::FormDeleted, 0, 0, e.formID);)
+
+#undef RFF_GUARDED_SINK
+
+		// Upstream only carries the OG address for this source; pair it with NG.
+		RE::BSTEventSource<RE::TESActivateEvent>* ActivateEventSource()
+		{
+			using func_t = RE::BSTEventSource<RE::TESActivateEvent>* (*)();
+			static REL::Relocation<func_t> func{ REL::RelocationID(166230, 2201819) };
+			return func();
+		}
+
 		int g_registered = 0;
 		int g_attempted = 0;
 
@@ -243,6 +297,11 @@ namespace rff::f4se
 		static ObjectLoadedSink loaded;
 		static InitScriptSink initScript;
 		static PlayerCellSink cell;
+		static ActivateSink activate;
+		static MagicEffectSink magicEffect;
+		static FurnitureSink furniture;
+		static SneakSink sneak;
+		static FormDeleteSink formDelete;
 		static bool done = false;
 		if (done) {
 			return;
@@ -254,6 +313,11 @@ namespace rff::f4se
 		Register(RE::TESEquipEvent::GetEventSource(), equip, "TESEquipEvent");
 		Register(RE::TESObjectLoadedEvent::GetEventSource(), loaded, "TESObjectLoadedEvent");
 		Register<RE::TESInitScriptEvent>(RE::TESInitScriptEventSource::GetSingleton(), initScript, "TESInitScriptEvent");
+		Register(ActivateEventSource(), activate, "TESActivateEvent");
+		Register(RE::TESMagicEffectApplyEvent::GetEventSource(), magicEffect, "TESMagicEffectApplyEvent");
+		Register(RE::TESFurnitureEvent::GetEventSource(), furniture, "TESFurnitureEvent");
+		Register(RE::TESEnterSneakingEvent::GetEventSource(), sneak, "TESEnterSneakingEvent");
+		Register(RE::TESFormDeleteEvent::GetEventSource(), formDelete, "TESFormDeleteEvent");
 		// Player cell changes come from the player's own event source.
 		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
 			Register<RE::BGSActorCellEvent>(player, cell, "BGSActorCellEvent");

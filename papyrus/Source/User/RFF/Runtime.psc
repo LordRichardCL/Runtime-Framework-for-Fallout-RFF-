@@ -38,7 +38,8 @@ EndFunction
 
 ; Event types: Hit, Death, EnterCombat, LeaveCombat, ItemAdded, ItemRemoved, Equip, Unequip,
 ; ActorCreated, ActorLoaded, ActorUnloaded, ActorValueChange, CellEnter, CellLeave,
-; LocationChange, WeatherChange, QuestStageSet, GlobalChanged.
+; LocationChange, WeatherChange, QuestStageSet, GlobalChanged, Activate, MagicEffectApply,
+; FurnitureEnter, FurnitureExit, SneakStart, FormDeleted.
 ; "On" prefixes and aliases ("OnHit", "CombatHit") are accepted.
 ; Registering twice is harmless. Returns false for unknown event types.
 bool Function RegisterForEvent(Var akReceiver, string asEventType) native global
@@ -98,6 +99,13 @@ Function DumpDiagnostics() native global
 ; Papyrus Health Monitor ([Stabilization] bEnablePapyrusMonitor): VM load, stack dumps and the
 ; scripts causing the most errors. Also written to the log.  Console: cgf "RFF:Runtime.GetPapyrusReport"
 string Function GetPapyrusReport() native global
+; Live VM health from the monitor (0 / "Normal" while the monitor is off).
+int Function GetVMSuspendedStacks() native global
+int Function GetVMRunningStacks() native global
+int Function GetStackDumpCount() native global
+string Function GetVMLoadLevel() native global
+; Seconds in which an event storm was seen (phase 2 dry run).
+int Function GetEventStormSeconds() native global
 ; Checks every subsystem against the live game; PASS/FAIL lines go to the log and a summary to
 ; the HUD about a second later. From the console:  cgf "RFF:Runtime.RunSelfTest"
 string Function RunSelfTest() native global

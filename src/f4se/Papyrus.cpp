@@ -237,12 +237,18 @@ namespace rff::f4se::papyrus
 		Str GetLoadLevel(std::monostate) { return Str(LoadLevelName(RT().Backpressure().Level())); }
 		Str GetDiagnostics(std::monostate) { return Str(RT().DiagnosticsReport()); }
 
+		std::int32_t GetVMSuspendedStacks(std::monostate) { return static_cast<std::int32_t>(RT().Monitor().Stats().suspended); }
+		std::int32_t GetVMRunningStacks(std::monostate) { return static_cast<std::int32_t>(RT().Monitor().Stats().running); }
+		std::int32_t GetStackDumpCount(std::monostate) { return static_cast<std::int32_t>(RT().Monitor().Stats().stackDumps); }
+		Str GetVMLoadLevel(std::monostate) { return Str(LoadLevelName(RT().Monitor().Level())); }
+		std::int32_t GetEventStormSeconds(std::monostate) { return static_cast<std::int32_t>(RT().Storms().StormWindows()); }
+
 		Str GetPapyrusReport(std::monostate)
 		{
 			if (!RT().GetConfig().stabilization.enableMonitor) {
 				return Str("Papyrus monitor is off: set [Stabilization] bEnablePapyrusMonitor = true in RuntimeFramework.ini");
 			}
-			const auto report = RT().Monitor().Report(15);
+			const auto report = RT().StabilizationReport();
 			RT().RunOnMainThread([report] {
 				const auto copy = report;  // keep alive while split into views
 				for (auto line : Split(copy, '\n')) {
@@ -601,6 +607,11 @@ namespace rff::f4se::papyrus
 		RFF_BIND("RFF:Runtime", "GetLoadLevel", GetLoadLevel);
 		RFF_BIND("RFF:Runtime", "GetDiagnostics", GetDiagnostics);
 		RFF_BIND("RFF:Runtime", "GetPapyrusReport", GetPapyrusReport);
+		RFF_BIND("RFF:Runtime", "GetVMSuspendedStacks", GetVMSuspendedStacks);
+		RFF_BIND("RFF:Runtime", "GetVMRunningStacks", GetVMRunningStacks);
+		RFF_BIND("RFF:Runtime", "GetStackDumpCount", GetStackDumpCount);
+		RFF_BIND("RFF:Runtime", "GetVMLoadLevel", GetVMLoadLevel);
+		RFF_BIND("RFF:Runtime", "GetEventStormSeconds", GetEventStormSeconds);
 		RFF_BIND("RFF:Runtime", "DumpDiagnostics", DumpDiagnostics);
 
 		RFF_BIND("RFF:Tasks", "ScanActors", ScanActors);

@@ -18,8 +18,8 @@ Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also ne
 
 With the shipped INI, just load a save (or start a new game). Within about 5 seconds you should see:
 
-1. **A HUD notification:** `Runtime Framework 0.5.0 active (1.10.163)` (or `Next-Gen`).
-2. **A status label in the top-right corner of the HUD,** for example `RFF 0.5.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
+1. **A HUD notification:** `Runtime Framework 0.6.0 active (1.10.163)` (or `Next-Gen`).
+2. **A status label in the top-right corner of the HUD,** for example `RFF 0.6.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
    - **green** means healthy;
    - **amber** means busy, still starting, or a failed self-test check (`CHECK LOG`);
    - **red** means overloaded.
@@ -30,7 +30,7 @@ With the shipped INI, just load a save (or start a new game). Within about 5 sec
 The self-test checks:
 
 - the runtime and worker threads;
-- all 7 engine event sinks registered;
+- all 12 engine event sinks registered;
 - the Papyrus VM and F4SE interfaces, plus which runtime it detected;
 - load order and form resolution;
 - the player snapshot, loaded-actor scan, world facts and inventory read;
@@ -40,9 +40,9 @@ The self-test checks:
 
 **Any `[FAIL]` line in `RuntimeFramework.log` is the first thing to report.** The log also confirms each stage of startup:
 
-- `Runtime Framework 0.5.0 loaded`
+- `Runtime Framework 0.6.0 loaded`
 - `Papyrus: native functions bound`
-- `EventSinks: registered …` (×7)
+- `EventSinks: registered …` (×12)
 - `Runtime Framework ready: …`
 - `Indicator: attached to HUDMenu …`
 
@@ -105,7 +105,8 @@ Once steps 1 and 2 pass, set `[Stabilization] bEnablePapyrusMonitor = true` and 
 
 - **The indicator** gains `| VM running/suspended`. Suspended stacks that stay high mean the VM is behind; that's where script lag comes from. After a stack dump it shows `STACK DUMP` and a dump count.
 - **`cgf "RFF:Runtime.GetPapyrusReport"`** prints, and logs, the VM load and the scripts causing the most errors and appearing in dumps. Those names tell us which mods are responsible.
-- **The log** gets a `Stabilization:` summary whenever something happened.
+- **The log** gets a `Stabilization:` summary whenever something happened. After a stack dump, the full report is written automatically about 3 seconds later.
+- **Event storms (phase 2 dry run):** the report lists bursts like `Hit on 0x0001A2B3: peak 340/s … (88% fewer)`, showing how much phase 2 *would* reduce them. Nothing is changed. A big fight or a mass item transfer is a good way to produce some.
 
 This data is what phase 2 (active mitigation, see `STABILIZATION.md`) will be designed from. Please include the report in your feedback.
 
