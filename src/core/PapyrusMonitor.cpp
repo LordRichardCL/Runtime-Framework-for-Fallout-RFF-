@@ -93,11 +93,28 @@ namespace rff
 		return std::string(Trim(msg.substr(start + 1, end - start - 1)).substr(0, 120));
 	}
 
+	bool PapyrusMonitor::IsIgnored(std::string_view script) const noexcept
+	{
+		for (const auto& pattern : _cfg.ignoredScripts) {
+			std::string_view p = pattern;
+			if (!p.empty() && p.back() == '*') {
+				p.remove_suffix(1);
+				if (script.size() >= p.size() && IEquals(script.substr(0, p.size()), p)) {
+					return true;
+				}
+			} else if (IEquals(script, p)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	ScriptIssue& PapyrusMonitor::Issue(const std::string& script)
 	{
 		auto [it, inserted] = _scripts.try_emplace(ToLower(script));
 		if (inserted) {
 			it->second.script = script;
+			it->second.ignored = IsIgnored(script);
 		}
 		return it->second;
 	}
@@ -160,13 +177,21 @@ namespace rff
 			_rateWindow = now;
 		} else if (now - _rateWindow >= std::chrono::seconds(1)) {
 			const bool wasFlood = _stats.errorFlood;
-			_stats.errorsPerSecond = now - _rateWindow >= std::chrono::seconds(2) ? 0 : _errorsThisSecond;
+			// Errors beyond the parse cap carry no text, so the ignored share of the
+			// whole second is estimated from the share among the analysed ones.
+			const bool stale = now - _rateWindow >= std::chrono::seconds(2);
+			const std::uint32_t ignored = stale || _parsedErrorsThisSecond == 0 ? 0
+				: static_cast<std::uint32_t>(static_cast<std::uint64_t>(_errorsThisSecond) * _ignoredErrorsThisSecond / _parsedErrorsThisSecond);
+			_stats.ignoredErrorsPerSecond = ignored;
+			_stats.errorsPerSecond = stale ? 0 : _errorsThisSecond - ignored;
 			_stats.peakErrorsPerSecond = std::max(_stats.peakErrorsPerSecond, _stats.errorsPerSecond);
 			_stats.errorFlood = _stats.errorsPerSecond >= _cfg.errorFloodPerSecond;
 			if (wasFlood != _stats.errorFlood) {
 				_activity = true;
 			}
 			_errorsThisSecond = 0;
+			_parsedErrorsThisSecond = 0;
+			_ignoredErrorsThisSecond = 0;
 			_rateWindow = now;
 		}
 		if (isError) {
@@ -214,6 +239,13 @@ namespace rff
 		}
 		if (isError || isWarning) {
 			auto& i = Issue(frames.front().first);
+			if (isError) {
+				++_parsedErrorsThisSecond;
+				if (i.ignored) {
+					++_ignoredErrorsThisSecond;
+					++_stats.ignoredErrors;
+				}
+			}
 			(isError ? i.errors : i.warnings) += 1;
 			i.function = frames.front().second;
 			i.lastMessage = std::string(FirstLine(message).substr(0, 200));
@@ -264,8 +296,11 @@ namespace rff
 			LoadLevelName(s.level), s.running, s.suspended, s.avgSuspended, s.peakSuspended, s.pendingMessages, s.stackDumps, s.errors,
 			s.warnings);
 		if (s.errors > 0) {
-			r += std::format("Papyrus VM: error rate {}/s now, peak {}/s{} | text analysed for {} of {} messages (cap per second protects the game)\n",
-				s.errorsPerSecond, s.peakErrorsPerSecond, s.errorFlood ? " | ERROR FLOOD: a script is stuck in an error loop" : "", s.parsed,
+			r += std::format("Papyrus VM: error rate {}/s now{}, peak {}/s{} | text analysed for {} of {} messages (cap per second protects the game)\n",
+				s.errorsPerSecond,
+				_cfg.ignoredScripts.empty() ? std::string()
+											: std::format(" (+{}/s from ignored scripts, {} analysed in total)", s.ignoredErrorsPerSecond, s.ignoredErrors),
+				s.peakErrorsPerSecond, s.errorFlood ? " | ERROR FLOOD: a script is stuck in an error loop" : "", s.parsed,
 				s.errors + s.warnings);
 		}
 		if (!s.lastDumpMessage.empty()) {
@@ -282,8 +317,8 @@ namespace rff
 		}
 		for (const auto& i : top) {
 			const double share = parsedErrors ? 100.0 * static_cast<double>(i.errors) / static_cast<double>(parsedErrors) : 0.0;
-			r += std::format("  {:<40} errors {:>7} ({:>4.1f}%)  warnings {:>5}  in dumps {:>4}  last {}(): {}\n", i.script, i.errors, share,
-				i.warnings, i.inStackDumps, i.function, i.lastMessage);
+			r += std::format("  {:<40} errors {:>7} ({:>4.1f}%)  warnings {:>5}  in dumps {:>4}  last {}(): {}{}\n", i.script, i.errors, share,
+				i.warnings, i.inStackDumps, i.function, i.lastMessage, i.ignored ? "  [ignored]" : "");
 			if (!i.lastObject.empty()) {
 				r += std::format("      on [{}]\n", i.lastObject);
 			}
@@ -299,8 +334,11 @@ namespace rff
 				_activity = true;
 			}
 			_stats.errorsPerSecond = 0;
+			_stats.ignoredErrorsPerSecond = 0;
 			_stats.errorFlood = false;
 			_errorsThisSecond = 0;
+			_parsedErrorsThisSecond = 0;
+			_ignoredErrorsThisSecond = 0;
 			_rateWindow = TimePoint{};
 		}
 	}

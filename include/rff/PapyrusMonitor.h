@@ -28,6 +28,9 @@ namespace rff
 		std::uint32_t criticalSuspended{ 400 };  // suspended stacks -> Critical
 		std::size_t maxTrackedScripts{ 512 };
 		std::uint32_t errorFloodPerSecond{ 100 };  // sustained errors/s that count as an error flood
+		// Scripts whose errors are known and accepted: still reported, but excluded
+		// from the error rate that decides a flood. Case-insensitive; "Prefix*" matches a prefix.
+		std::vector<std::string> ignoredScripts;
 	};
 
 	struct VMStatsSnapshot
@@ -43,7 +46,9 @@ namespace rff
 		std::uint64_t errors{ 0 };
 		std::uint64_t warnings{ 0 };
 		std::uint64_t parsed{ 0 };          // messages whose text was analysed (rest only counted)
-		std::uint32_t errorsPerSecond{ 0 }; // last complete second
+		std::uint32_t errorsPerSecond{ 0 }; // last complete second, excluding ignored scripts
+		std::uint32_t ignoredErrorsPerSecond{ 0 };  // estimated share of ignored scripts in the last second
+		std::uint64_t ignoredErrors{ 0 };   // analysed errors from ignored scripts
 		std::uint32_t peakErrorsPerSecond{ 0 };
 		bool errorFlood{ false };
 		std::string lastDumpMessage;        // first line of the message that signalled the last dump
@@ -60,6 +65,7 @@ namespace rff
 		std::uint64_t inStackDumps{ 0 };  // times seen on a stack during a dump
 		std::string lastMessage;          // first line of the last error
 		std::string lastObject;           // object the innermost frame ran on, e.g. "SS2_SettlementManager (17001234)"
+		bool ignored{ false };            // matched [Stabilization] sIgnoreErrorScripts
 		TimePoint lastSeen{};
 	};
 
@@ -99,6 +105,7 @@ namespace rff
 		[[nodiscard]] static bool IsStackDumpMessage(std::string_view message) noexcept;
 		// Text inside the brackets of the first stack frame ("[Alias X on quest Y (0F001234)]").
 		[[nodiscard]] static std::string FirstFrameObject(std::string_view message);
+		[[nodiscard]] bool IsIgnored(std::string_view script) const noexcept;
 
 	private:
 		ScriptIssue& Issue(const std::string& script);  // caller holds _mutex
@@ -113,6 +120,8 @@ namespace rff
 		TimePoint _dumpUntil{};
 		TimePoint _rateWindow{};
 		std::uint32_t _errorsThisSecond{ 0 };
+		std::uint32_t _parsedErrorsThisSecond{ 0 };
+		std::uint32_t _ignoredErrorsThisSecond{ 0 };
 		std::uint64_t _parsedErrors{ 0 };  // errors with attributable text, for share percentages
 	};
 }

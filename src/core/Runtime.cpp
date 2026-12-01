@@ -15,12 +15,24 @@ namespace rff
 		constexpr float kTriggerBurst = 120.0f;
 
 		std::pair<VMHandle, std::uint32_t> TimerKey(const Receiver& r) { return { r.handle, r.script }; }
+
+		std::vector<std::string> IgnoreList(std::string_view list)
+		{
+			std::vector<std::string> out;
+			for (auto part : Split(list, ',')) {
+				part = Trim(part);
+				if (!part.empty()) {
+					out.emplace_back(part);
+				}
+			}
+			return out;
+		}
 	}
 
 	Runtime::Runtime(Config config) :
 		_config(std::move(config)),
 		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended, 512,
-			_config.stabilization.errorFloodPerSecond }),
+			_config.stabilization.errorFloodPerSecond, IgnoreList(_config.stabilization.ignoreErrorScripts) }),
 		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold })
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
@@ -32,6 +44,44 @@ namespace rff
 			b.Configure(kTriggerRatePerType, kTriggerBurst);
 		}
 		_magicGate = std::make_unique<CoalescingGate>(MagicGateConfig(false));
+		_hitGate = std::make_unique<CoalescingGate>(HitGateConfig(false));
+	}
+
+	bool Runtime::VMUnderLoad() const noexcept { return _monitor.Level() != LoadLevel::Normal; }
+
+	std::vector<FormID> Runtime::ResolveFormList(std::string_view list, std::string_view key)
+	{
+		std::vector<FormID> out;
+		RuleLoader parser(_rules, _services.forms);
+		for (auto part : Split(list, ',')) {
+			part = Trim(part);
+			if (part.empty()) {
+				continue;
+			}
+			std::string err;
+			const auto v = parser.ParseScalar(part, &err);
+			if (v && v->GetKind() == Value::Kind::Form) {
+				out.push_back(v->AsForm());
+			} else {
+				log::warn("Config: [Stabilization] {}: '{}' is not a loaded form ({})", key, part, err);
+			}
+		}
+		return out;
+	}
+
+	CoalescingGateConfig Runtime::HitGateConfig(bool resolveExclusions)
+	{
+		CoalescingGateConfig g;
+		const auto& st = _config.stabilization;
+		g.mode = ParseCoalesceMode(st.hitCoalescing, CoalesceMode::Off);
+		g.window = std::chrono::milliseconds(st.coalesceWindowMs);
+		g.onlyUnderLoad = !IEquals(Trim(st.coalesceWhen), "Always");
+		g.label = "OnHit";
+		g.keyNoun = "source";
+		if (resolveExclusions && !st.hitCoalesceExcludeSources.empty()) {
+			g.excludedEffects = ResolveFormList(st.hitCoalesceExcludeSources, "sHitCoalesceExcludeSources");
+		}
+		return g;
 	}
 
 	CoalescingGateConfig Runtime::MagicGateConfig(bool resolveExclusions)
@@ -40,21 +90,9 @@ namespace rff
 		const auto& st = _config.stabilization;
 		g.mode = ParseCoalesceMode(st.magicEffectCoalescing, CoalesceMode::Off);
 		g.window = std::chrono::milliseconds(st.coalesceWindowMs);
+		g.onlyUnderLoad = !IEquals(Trim(st.coalesceWhen), "Always");
 		if (resolveExclusions && !st.coalesceExcludeEffects.empty()) {
-			RuleLoader parser(_rules, _services.forms);
-			for (auto part : Split(st.coalesceExcludeEffects, ',')) {
-				part = Trim(part);
-				if (part.empty()) {
-					continue;
-				}
-				std::string err;
-				const auto v = parser.ParseScalar(part, &err);
-				if (v && v->GetKind() == Value::Kind::Form) {
-					g.excludedEffects.push_back(v->AsForm());
-				} else {
-					log::warn("Config: [Stabilization] sCoalesceExcludeEffects: '{}' is not a loaded form ({})", part, err);
-				}
-			}
+			g.excludedEffects = ResolveFormList(st.coalesceExcludeEffects, "sCoalesceExcludeEffects");
 		}
 		return g;
 	}
@@ -136,6 +174,15 @@ namespace rff
 	{
 		// Exclusions name forms, which only resolve once plugins are loaded.
 		_magicGate = std::make_unique<CoalescingGate>(MagicGateConfig(true));
+		_hitGate = std::make_unique<CoalescingGate>(HitGateConfig(true));
+		{
+			const auto& st = _config.stabilization;
+			const bool anyGate = _magicGate->Mode() != CoalesceMode::Off || _hitGate->Mode() != CoalesceMode::Off;
+			if (anyGate && _magicGate->OnlyUnderLoad() && !st.enableMonitor) {
+				log::warn("Config: [Stabilization] sCoalesceWhen = UnderLoad needs bEnablePapyrusMonitor = true to know the VM load; "
+						  "without it coalescing never acts (DryRun still counts repeats)");
+			}
+		}
 		if (_config.rules.autoLoad) {
 			const auto r = ReloadRuleFiles();
 			log::info("Runtime: rule files loaded: {}", r.Summary());
@@ -412,6 +459,9 @@ namespace rff
 		std::string r;
 		if (_magicGate->Mode() != CoalesceMode::Off) {
 			r += _magicGate->Report();
+		}
+		if (_hitGate->Mode() != CoalesceMode::Off) {
+			r += _hitGate->Report();
 		}
 		if (!_config.stabilization.enableMonitor) {
 			return r;

@@ -193,6 +193,10 @@ namespace rff
 		st.magicEffectCoalescing = std::string(Trim(ini.GetString("Stabilization", "sMagicEffectCoalescing", st.magicEffectCoalescing)));
 		st.coalesceWindowMs = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iCoalesceWindowMs", st.coalesceWindowMs), 10, 2000);
 		st.coalesceExcludeEffects = std::string(Trim(ini.GetString("Stabilization", "sCoalesceExcludeEffects", st.coalesceExcludeEffects)));
+		st.hitCoalescing = std::string(Trim(ini.GetString("Stabilization", "sHitCoalescing", st.hitCoalescing)));
+		st.hitCoalesceExcludeSources = std::string(Trim(ini.GetString("Stabilization", "sHitCoalesceExcludeSources", st.hitCoalesceExcludeSources)));
+		st.coalesceWhen = std::string(Trim(ini.GetString("Stabilization", "sCoalesceWhen", st.coalesceWhen)));
+		st.ignoreErrorScripts = std::string(Trim(ini.GetString("Stabilization", "sIgnoreErrorScripts", st.ignoreErrorScripts)));
 		st.maxLogParsePerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iMaxLogParsePerSecond", st.maxLogParsePerSecond), 1, 100000);
 
 		auto& r = c.rules;

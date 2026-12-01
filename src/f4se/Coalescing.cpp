@@ -1,20 +1,21 @@
-// Passive stabilization, phase 2: OnMagicEffectApply coalescing.
+// Passive stabilization, phase 2: OnMagicEffectApply and OnHit coalescing.
 //
-// How Papyrus receives OnMagicEffectApply: the engine raises TESMagicEffectApplyEvent;
-// one of that event source's sinks is GameScript::CombatEventHandler, which looks
-// the target up in its registration map (scripts that called
-// RegisterForMagicEffectApplyEvent, single-shot) and dispatches to those scripts.
+// How Papyrus receives these events: the engine raises TESMagicEffectApplyEvent /
+// TESHitEvent; one sink of each event source is GameScript::CombatEventHandler,
+// which looks the target up in its registration map (scripts that called
+// RegisterForMagicEffectApplyEvent / RegisterForHitEvent; both single-shot) and
+// dispatches to those scripts.
 //
-// RFF wraps that one sink: the event source's sink list gets a proxy in its place
-// that forwards to the original handler unless the CoalescingGate identifies the
-// event as a repeat (same target, effect and caster within the window) that would
-// reach Papyrus. No code or vtable is patched; the swap is a single pointer in the
-// source's sink array, made under the source's own lock, and every failure path
-// falls back to calling the original handler.
+// RFF wraps that handler's sink for each event: the source's sink list gets a
+// proxy in its place that forwards to the original handler unless a
+// CoalescingGate identifies the event as a repeat (same target, effect/source and
+// caster/aggressor within the window) that would reach Papyrus. No code or vtable
+// is patched; each swap is a single pointer in the source's sink array, made under
+// the source's own lock, and every failure path calls the original handler.
 //
-// Engine pieces used, all dual-runtime: TESMagicEffectApplyEvent::GetEventSource
-// (RelocationID), CombatEventHandler's RTTI type descriptor (RelocationID), the
-// VM handle policy (virtual), BSSpinLock::lock (RelocationID).
+// Engine pieces used, all dual-runtime: the events' GetEventSource (RelocationID),
+// CombatEventHandler's RTTI type descriptor (RelocationID), the VM handle policy
+// (virtual), BSSpinLock::lock (RelocationID).
 
 #include "Coalescing.h"
 
@@ -26,26 +27,27 @@ namespace rff::f4se
 {
 	namespace
 	{
-		using MagicEvent = RE::TESMagicEffectApplyEvent;
-		using MagicSink = RE::BSTEventSink<MagicEvent>;
 		using Control = RE::BSEventNotifyControl;
+		using Handler = RE::GameScript::CombatEventHandler;
 
 		// BSTEventSource's members are private; mirror its documented layout.
+		template <class Event>
 		struct SourceView
 		{
-			RE::BSSpinLock lock;                       // 00
-			RE::BSTArray<MagicSink*> sinks;            // 08
-			RE::BSTArray<MagicSink*> pendingRegisters; // 20
-			RE::BSTArray<MagicSink*> pendingUnregisters;  // 38
-			std::int8_t notifying;                     // 50
+			using Sink = RE::BSTEventSink<Event>;
+			RE::BSSpinLock lock;                    // 00
+			RE::BSTArray<Sink*> sinks;              // 08
+			RE::BSTArray<Sink*> pendingRegisters;   // 20
+			RE::BSTArray<Sink*> pendingUnregisters; // 38
+			std::int8_t notifying;                  // 50
 		};
-		static_assert(sizeof(SourceView) == sizeof(RE::BSTEventSource<MagicEvent>));
-		static_assert(offsetof(SourceView, sinks) == 0x08);
+		static_assert(sizeof(SourceView<RE::TESHitEvent>) == sizeof(RE::BSTEventSource<RE::TESHitEvent>));
+		static_assert(offsetof(SourceView<RE::TESHitEvent>, sinks) == 0x08);
+		static_assert(sizeof(SourceView<RE::TESMagicEffectApplyEvent>) == sizeof(RE::BSTEventSource<RE::TESMagicEffectApplyEvent>));
 
-		RE::GameScript::CombatEventHandler* g_handler = nullptr;
-		MagicSink* g_original = nullptr;
-
-		bool IsCombatEventHandler(MagicSink* sink)
+		// Every sub-object vtable of a class carries the same RTTI type descriptor,
+		// so this works for any BSTEventSink base of CombatEventHandler.
+		bool IsCombatEventHandler(void* sink)
 		{
 			if (!sink) {
 				return false;
@@ -60,83 +62,141 @@ namespace rff::f4se
 			return reinterpret_cast<std::uintptr_t>(col->typeDescriptor.get()) == expected.address();
 		}
 
-		// Would this application be delivered to any script? (Target has registrations.)
-		bool IsDeliverable(const MagicEvent& e)
+		template <class Map>
+		bool HasRegistration(RE::TESObjectREFR* target, RE::BSSpinLock& lock, Map& map)
 		{
-			auto* target = e.target.get();
 			auto* game = RE::GameVM::GetSingleton();
 			auto vm = game ? game->GetVM() : nullptr;
-			if (!target || !vm || !g_handler) {
+			if (!target || !vm) {
 				return true;  // unknown: treat as deliverable (the gate's safe side)
 			}
 			const auto handle = vm->GetObjectHandlePolicy().GetHandleForObject(static_cast<std::uint32_t>(target->GetFormType()), target);
-			g_handler->magicEffectApplyLock.lock();
-			const bool found = g_handler->magicEffectApplyEvents.find(handle) != g_handler->magicEffectApplyEvents.end();
-			g_handler->magicEffectApplyLock.unlock();
+			lock.lock();
+			const bool found = map.find(handle) != map.end();
+			lock.unlock();
 			return found;
 		}
 
-		struct ProxySink final : MagicSink
+		FormID IdOf(const RE::TESForm* f) { return f ? f->GetFormID() : 0; }
+
+		// Per-event specifics: which gate, the key, deliverability, and events that
+		// must never be merged.
+		struct MagicTraits
 		{
-			Control ProcessEvent(const MagicEvent& e, RE::BSTEventSource<MagicEvent>* src) override
+			using Event = RE::TESMagicEffectApplyEvent;
+			static constexpr const char* kName = "OnMagicEffectApply";
+			static CoalescingGate& Gate() { return GetRuntime().MagicEffectGate(); }
+			static bool Special(const Event&) { return false; }
+			static FormID Target(const Event& e) { return IdOf(e.target.get()); }
+			static FormID Middle(const Event& e) { return e.magicEffectFormID; }
+			static FormID Actor(const Event& e) { return IdOf(e.caster.get()); }
+			static bool Deliverable(Handler& h, const Event& e)
+			{
+				return HasRegistration(e.target.get(), h.magicEffectApplyLock, h.magicEffectApplyEvents);
+			}
+		};
+
+		struct HitTraits
+		{
+			using Event = RE::TESHitEvent;
+			static constexpr const char* kName = "OnHit";
+			static CoalescingGate& Gate() { return GetRuntime().HitGate(); }
+			// Power, sneak and bash attacks and blocked hits are reported to scripts
+			// as distinct facts (OnHit's flags); never merge them into another hit.
+			static bool Special(const Event& e)
+			{
+				if (!e.usesHitData) {
+					return false;
+				}
+				using F = RE::HitData::Flag;
+				return e.hitData.flags.any(F::kPowerAttack, F::kSneakAttack, F::kBash, F::kTimedBash, F::kBlocked, F::kFatal);
+			}
+			static FormID Target(const Event& e) { return IdOf(e.target.get()); }
+			static FormID Middle(const Event& e) { return e.sourceFormID; }  // weapon or spell
+			static FormID Actor(const Event& e) { return IdOf(e.cause.get()); }
+			static bool Deliverable(Handler& h, const Event& e) { return HasRegistration(e.target.get(), h.hitLock, h.hitEvents); }
+		};
+
+		template <class Traits>
+		struct Proxy final : RE::BSTEventSink<typename Traits::Event>
+		{
+			using Event = typename Traits::Event;
+			using Sink = RE::BSTEventSink<Event>;
+
+			Control ProcessEvent(const Event& e, RE::BSTEventSource<Event>* src) override
 			{
 				try {
-					if (HasRuntime()) {
-						const bool deliverable = IsDeliverable(e);
-						const FormID target = e.target ? e.target->GetFormID() : 0;
-						const FormID caster = e.caster ? e.caster->GetFormID() : 0;
-						if (!GetRuntime().MagicEffectGate().Admit(target, e.magicEffectFormID, caster, deliverable, Clock::now())) {
-							return Control::kContinue;  // coalesced repeat: other sinks still run
+					if (HasRuntime() && handler) {
+						auto& gate = Traits::Gate();
+						if (Traits::Special(e)) {
+							gate.Bypass();
+						} else {
+							auto& rt = GetRuntime();
+							const bool deliverable = Traits::Deliverable(*handler, e);
+							if (!gate.Admit(Traits::Target(e), Traits::Middle(e), Traits::Actor(e), deliverable, Clock::now(), rt.VMUnderLoad())) {
+								return Control::kContinue;  // coalesced repeat: other sinks still run
+							}
 						}
 					}
 				} catch (...) {
 					// Any failure: deliver normally.
 				}
-				return g_original->ProcessEvent(e, src);
+				return original->ProcessEvent(e, src);
 			}
+
+			Sink* original{ nullptr };
+			Handler* handler{ nullptr };
 		};
+
+		template <class Traits>
+		void Install()
+		{
+			using Event = typename Traits::Event;
+			static bool started = false;
+			if (started || !HasRuntime()) {
+				return;
+			}
+			const auto mode = Traits::Gate().Mode();
+			if (mode == CoalesceMode::Off) {
+				return;
+			}
+			auto* source = Event::GetEventSource();
+			if (!source) {
+				log::warn("Coalescing: {} event source unavailable; {} coalescing not started", Traits::kName, Traits::kName);
+				return;
+			}
+			auto* view = reinterpret_cast<SourceView<Event>*>(source);
+			static Proxy<Traits> proxy;
+			std::size_t total = 0;
+			{
+				view->lock.lock();
+				total = view->sinks.size();
+				for (auto& sink : view->sinks) {
+					if (sink != &proxy && IsCombatEventHandler(sink)) {
+						proxy.original = sink;
+						proxy.handler = static_cast<Handler*>(sink);
+						sink = &proxy;  // single pointer swap; dispatch sees old or new, both valid
+						break;
+					}
+				}
+				view->lock.unlock();
+			}
+			if (!proxy.original) {
+				log::warn("Coalescing: GameScript::CombatEventHandler not found among {} {} sinks; {} coalescing not started (nothing changed)",
+					total, Traits::kName, Traits::kName);
+				return;
+			}
+			started = true;
+			const auto& gate = Traits::Gate();
+			log::info("Coalescing: {} coalescing active in {} mode ({} ms window, {}){}", Traits::kName, CoalesceModeName(mode),
+				GetRuntime().GetConfig().stabilization.coalesceWindowMs, gate.OnlyUnderLoad() ? "only while the VM is under load" : "always",
+				mode == CoalesceMode::DryRun ? " - measuring only, nothing suppressed" : "");
+		}
 	}
 
-	void StartMagicEffectCoalescing()
+	void StartCoalescing()
 	{
-		static bool started = false;
-		if (started || !HasRuntime()) {
-			return;
-		}
-		const auto mode = GetRuntime().MagicEffectGate().Mode();
-		if (mode == CoalesceMode::Off) {
-			return;
-		}
-		auto* source = MagicEvent::GetEventSource();
-		if (!source) {
-			log::warn("Coalescing: TESMagicEffectApplyEvent source unavailable; OnMagicEffectApply coalescing not started");
-			return;
-		}
-		auto* view = reinterpret_cast<SourceView*>(source);
-		static ProxySink proxy;
-		std::size_t total = 0;
-		{
-			view->lock.lock();
-			total = view->sinks.size();
-			for (auto& sink : view->sinks) {
-				if (IsCombatEventHandler(sink)) {
-					g_original = sink;
-					g_handler = static_cast<RE::GameScript::CombatEventHandler*>(sink);
-					sink = &proxy;  // single pointer swap; dispatch sees old or new, both valid
-					break;
-				}
-			}
-			view->lock.unlock();
-		}
-		if (!g_original) {
-			log::warn("Coalescing: GameScript::CombatEventHandler not found among {} TESMagicEffectApplyEvent sinks; "
-					  "OnMagicEffectApply coalescing not started (nothing changed)",
-				total);
-			return;
-		}
-		started = true;
-		const auto& st = GetRuntime().GetConfig().stabilization;
-		log::info("Coalescing: OnMagicEffectApply coalescing active in {} mode ({} ms window){}", CoalesceModeName(mode),
-			st.coalesceWindowMs, mode == CoalesceMode::DryRun ? " - measuring only, nothing suppressed" : "");
+		Install<MagicTraits>();
+		Install<HitTraits>();
 	}
 }

@@ -240,3 +240,93 @@ TEST_CASE("Log: local-time timestamps with milliseconds, flushed without a warni
 	CHECK(std::regex_search(line, std::regex(R"(^\[\d\d:\d\d:\d\d\.\d\d\d\] \[info\] \[tid \d+\] hello 42$)")));
 	std::filesystem::remove(path);
 }
+
+TEST_CASE("Gate: onlyUnderLoad passes repeats while the VM is Normal, coalesces under load")
+{
+	CoalescingGateConfig c;
+	c.mode = CoalesceMode::Enforce;
+	c.window = 100ms;
+	c.onlyUnderLoad = true;
+	CoalescingGate g(c);
+	const auto t = Clock::now();
+	CHECK(g.Admit(0xA1, 0xE1, 0x14, true, t, false));
+	CHECK(g.Admit(0xA1, 0xE1, 0x14, true, t + 10ms, false));   // Normal: repeat delivered
+	CHECK(!g.Admit(0xA1, 0xE1, 0x14, true, t + 20ms, true));   // under load: suppressed
+	const auto s = g.Stats();
+	CHECK_EQ(s.repeats, 2u);
+	CHECK_EQ(s.passedNoLoad, 1u);
+	CHECK_EQ(s.suppressed, 1u);
+	const auto r = g.Report();
+	CHECK(r.find("only under VM load") != std::string::npos);
+	CHECK(r.find("1 passed while the VM was Normal") != std::string::npos);
+}
+
+TEST_CASE("Gate: DryRun with onlyUnderLoad counts only what Enforce would suppress")
+{
+	CoalescingGateConfig c;
+	c.mode = CoalesceMode::DryRun;
+	c.onlyUnderLoad = true;
+	CoalescingGate g(c);
+	const auto t = Clock::now();
+	g.Admit(1, 2, 3, true, t, false);
+	CHECK(g.Admit(1, 2, 3, true, t + 1ms, false));
+	CHECK(g.Admit(1, 2, 3, true, t + 2ms, true));
+	CHECK(g.Admit(1, 2, 3, true, t + 3ms, true));
+	CHECK_EQ(g.Stats().wouldSuppress, 2u);
+	CHECK(g.Report().find("2 would be suppressed") != std::string::npos);
+}
+
+TEST_CASE("Gate: bypassed (special) events always pass and are reported")
+{
+	CoalescingGateConfig c;
+	c.mode = CoalesceMode::Enforce;
+	c.label = "OnHit";
+	c.keyNoun = "source";
+	CoalescingGate g(c);
+	g.Bypass();
+	g.Bypass();
+	const auto t = Clock::now();
+	g.Admit(1, 0x5EED, 3, true, t);
+	CHECK(!g.Admit(1, 0x5EED, 3, true, t + 1ms));
+	const auto s = g.Stats();
+	CHECK_EQ(s.bypassed, 2u);
+	CHECK_EQ(s.seen, 4u);
+	const auto r = g.Report();
+	CHECK(r.find("OnHit coalescing (Enforce") != std::string::npos);
+	CHECK(r.find("2 never coalesced (special)") != std::string::npos);
+	CHECK(r.find("source 0x00005eed: 1 repeats") != std::string::npos);
+}
+
+TEST_CASE("Gate: runtime builds the OnHit gate; UnderLoad is the default, Always opts out")
+{
+	CHECK(Config{}.stabilization.hitCoalescing == "Off");
+	CHECK(Config{}.stabilization.coalesceWhen == "UnderLoad");
+	const auto c = Config::FromIni(IniDocument::Parse(R"(
+[Stabilization]
+sHitCoalescing = DryRun
+sCoalesceWhen = Always
+sHitCoalesceExcludeSources = Fallout4.esm|0x0000E1
+)"));
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	FakeWorld world;
+	auto cfg = c;
+	cfg.rules.autoLoad = false;
+	Runtime rt(cfg);
+	rt.Initialize({ &sink, &sched, &forms, &world });
+	rt.OnDataLoaded();
+	auto& hit = rt.HitGate();
+	CHECK(hit.Mode() == CoalesceMode::DryRun);
+	CHECK(!hit.OnlyUnderLoad());
+	CHECK(rt.MagicEffectGate().Mode() == CoalesceMode::Off);
+	CHECK(!rt.VMUnderLoad());  // monitor off: never under load
+	const auto t = Clock::now();
+	hit.Admit(0xA1, 0x0000E1, 0x14, true, t);
+	hit.Admit(0xA1, 0x0000E1, 0x14, true, t + 1ms);  // excluded source
+	hit.Admit(0xA1, 0x0000E2, 0x14, true, t);
+	hit.Admit(0xA1, 0x0000E2, 0x14, true, t + 1ms);
+	CHECK_EQ(hit.Stats().excluded, 1u);
+	CHECK_EQ(hit.Stats().wouldSuppress, 1u);
+	CHECK(rt.StabilizationReport().find("OnHit coalescing (DryRun") != std::string::npos);
+}

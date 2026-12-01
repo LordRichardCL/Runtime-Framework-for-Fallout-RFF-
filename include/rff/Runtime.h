@@ -98,6 +98,9 @@ namespace rff
 		// Phase 2 OnMagicEffectApply gate (mode from [Stabilization] sMagicEffectCoalescing;
 		// exclusions are resolved in OnDataLoaded).
 		CoalescingGate& MagicEffectGate() noexcept { return *_magicGate; }
+		CoalescingGate& HitGate() noexcept { return *_hitGate; }
+		// True while the Papyrus monitor sees the VM as Elevated or Critical.
+		[[nodiscard]] bool VMUnderLoad() const noexcept;
 		// Papyrus monitor + storm dry-run report ("" when stabilization is off).
 		[[nodiscard]] std::string StabilizationReport() const;
 
@@ -188,7 +191,10 @@ namespace rff
 		PapyrusMonitor _monitor;
 		StormDetector _storms;
 		std::unique_ptr<CoalescingGate> _magicGate;
+		std::unique_ptr<CoalescingGate> _hitGate;
 		CoalescingGateConfig MagicGateConfig(bool resolveExclusions);
+		CoalescingGateConfig HitGateConfig(bool resolveExclusions);
+		std::vector<FormID> ResolveFormList(std::string_view list, std::string_view key);
 		ActorStateCache _actorCache;
 		InventoryCache _inventory;
 		FormListCache _keywords;

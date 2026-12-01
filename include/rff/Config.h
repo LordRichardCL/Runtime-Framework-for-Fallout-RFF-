@@ -113,6 +113,14 @@ namespace rff
 			std::string magicEffectCoalescing{ "Off" };
 			std::uint32_t coalesceWindowMs{ 100 };
 			std::string coalesceExcludeEffects;       // comma list of Plugin.esp|0xID
+			// Phase 2, part 2: OnHit coalescing. Off | DryRun | Enforce.
+			std::string hitCoalescing{ "Off" };
+			std::string hitCoalesceExcludeSources;    // weapons/spells (Plugin.esp|0xID) always delivered
+			// Always | UnderLoad: coalesce on every repeat, or only while the VM is Elevated/Critical.
+			std::string coalesceWhen{ "UnderLoad" };
+			// Scripts whose errors are known and accepted (comma list; a trailing * matches a prefix).
+			// Still reported, but they don't count toward an error flood.
+			std::string ignoreErrorScripts;
 			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm
 		} stabilization;
 

@@ -18,8 +18,8 @@ Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also ne
 
 With the shipped INI, just load a save (or start a new game). Within about 5 seconds you should see:
 
-1. **A HUD notification:** `Runtime Framework 0.7.0 active (1.10.163)` (or `Next-Gen`).
-2. **A status label in the top-right corner of the HUD,** for example `RFF 0.7.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
+1. **A HUD notification:** `Runtime Framework 0.8.0 active (1.10.163)` (or `Next-Gen`).
+2. **A status label in the top-right corner of the HUD,** for example `RFF 0.8.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
    - **green** means healthy;
    - **amber** means busy, still starting, or a failed self-test check (`CHECK LOG`);
    - **red** means overloaded.
@@ -40,7 +40,7 @@ The self-test checks:
 
 **Any `[FAIL]` line in `RuntimeFramework.log` is the first thing to report.** The log also confirms each stage of startup:
 
-- `Runtime Framework 0.7.0 loaded`
+- `Runtime Framework 0.8.0 loaded`
 - `Papyrus: native functions bound`
 - `EventSinks: registered …` (×12)
 - `Runtime Framework ready: …`

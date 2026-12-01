@@ -426,3 +426,36 @@ TEST_CASE("Status (from first in-game session): ERROR FLOOD state and error rate
 	CHECK_EQ(Config{}.stabilization.elevatedSuspended, 250u);
 	CHECK_EQ(Config{}.stabilization.criticalSuspended, 700u);
 }
+
+TEST_CASE("Monitor: ignored scripts don't count toward an error flood but are still reported")
+{
+	PapyrusMonitorConfig cfg;
+	cfg.errorFloodPerSecond = 100;
+	cfg.ignoredScripts = { "SimSettlementsV2:Quests:*" };
+	PapyrusMonitor m(cfg);
+	CHECK(m.IsIgnored("simsettlementsv2:quests:settlementmanager"));
+	CHECK(!m.IsIgnored("simsettlementsv2:miscobjects:stageitem"));
+	const auto t0 = Clock::now();
+	constexpr std::string_view ss2 =
+		"Cannot access an element of a None array\nstack:\n\t[SS2_Quest (17001234)].simsettlementsv2:quests:settlementmanager.ConfigureSettlementDataStore() - \"x.psc\" Line 1";
+	constexpr std::string_view other =
+		"Cannot call X() on a None object\nstack:\n\t[Alias (0F001234)].OtherMod:Script.OnHit() - \"y.psc\" Line 2";
+	// 5,000 errors/s: the ignored loop plus 1 in 500 from another mod, interleaved.
+	// Only the first 200 each second carry text (the parse cap), as in game.
+	for (int sec = 0; sec < 3; ++sec) {
+		for (int i = 0; i < 5000; ++i) {
+			const auto text = i >= 200 ? std::string_view{} : (i % 500 == 0 ? other : ss2);
+			m.OnLog(LogSeverity::Error, text, t0 + std::chrono::seconds(sec) + std::chrono::microseconds(i * 100));
+		}
+	}
+	m.OnLog(LogSeverity::Info, "tick", t0 + std::chrono::seconds(3));
+	const auto s = m.Stats();
+	CHECK(!s.errorFlood);
+	CHECK(s.ignoredErrorsPerSecond > 4900u);
+	CHECK(s.errorsPerSecond > 0u);   // the other mod's share is still counted
+	CHECK(s.errorsPerSecond < 100u);
+	const auto r = m.Report();
+	CHECK(r.find("from ignored scripts") != std::string::npos);
+	CHECK(r.find("[ignored]") != std::string::npos);
+	CHECK(r.find("ERROR FLOOD") == std::string::npos);
+}

@@ -53,7 +53,7 @@ namespace rff
 		}
 	}
 
-	bool CoalescingGate::Admit(FormID target, FormID effect, FormID caster, bool deliverable, TimePoint now)
+	bool CoalescingGate::Admit(FormID target, FormID effect, FormID caster, bool deliverable, TimePoint now, bool underLoad)
 	{
 		if (_cfg.mode == CoalesceMode::Off) {
 			return true;
@@ -86,12 +86,30 @@ namespace rff
 			++_stats.passed;
 			return true;
 		}
+		if (_cfg.onlyUnderLoad && !underLoad) {
+			++_stats.passedNoLoad;
+			++_stats.passed;
+			return true;
+		}
 		if (_cfg.mode == CoalesceMode::Enforce) {
 			++_stats.suppressed;
 			return false;
 		}
-		++_stats.passed;  // DryRun: counted as a repeat, still delivered
+		++_stats.wouldSuppress;
+		++_stats.passed;  // DryRun: counted, still delivered
 		return true;
+	}
+
+	void CoalescingGate::Bypass() noexcept
+	{
+		if (_cfg.mode == CoalesceMode::Off) {
+			return;
+		}
+		std::lock_guard lock(_mutex);
+		++_stats.seen;
+		++_stats.deliverable;
+		++_stats.passed;
+		++_stats.bypassed;
 	}
 
 	CoalescingStats CoalescingGate::Stats() const
@@ -118,11 +136,23 @@ namespace rff
 	{
 		const auto s = Stats();
 		const auto pct = [](std::uint64_t part, std::uint64_t whole) { return whole ? 100.0 * static_cast<double>(part) / static_cast<double>(whole) : 0.0; };
-		std::string r = std::format(
-			"OnMagicEffectApply coalescing ({}, {} ms window): {} applications, {} reached Papyrus ({:.1f}%), {} repeats in window ({:.1f}% of Papyrus deliveries), {} {}{}\n",
-			CoalesceModeName(_cfg.mode), std::chrono::duration_cast<std::chrono::milliseconds>(_cfg.window).count(), s.seen, s.deliverable,
-			pct(s.deliverable, s.seen), s.repeats, pct(s.repeats, s.deliverable), _cfg.mode == CoalesceMode::Enforce ? s.suppressed : s.repeats - s.excluded,
-			_cfg.mode == CoalesceMode::Enforce ? "suppressed" : "would be suppressed", s.excluded ? std::format(" ({} excluded)", s.excluded) : std::string());
+		const bool enforce = _cfg.mode == CoalesceMode::Enforce;
+		const std::uint64_t acted = enforce ? s.suppressed : s.wouldSuppress;
+		const char* verb = enforce ? "suppressed" : "would be suppressed";
+		std::string extra;
+		if (s.excluded) {
+			extra += std::format(", {} excluded", s.excluded);
+		}
+		if (_cfg.onlyUnderLoad) {
+			extra += std::format(", {} passed while the VM was Normal", s.passedNoLoad);
+		}
+		if (s.bypassed) {
+			extra += std::format(", {} never coalesced (special)", s.bypassed);
+		}
+		std::string r = std::format("{} coalescing ({}{}, {} ms window): {} events, {} reached Papyrus ({:.1f}%), {} repeats in window ({:.1f}% of Papyrus deliveries), {} {}{}\n",
+			_cfg.label, CoalesceModeName(_cfg.mode), _cfg.onlyUnderLoad ? ", only under VM load" : "",
+			std::chrono::duration_cast<std::chrono::milliseconds>(_cfg.window).count(), s.seen, s.deliverable, pct(s.deliverable, s.seen), s.repeats,
+			pct(s.repeats, s.deliverable), acted, verb, extra);
 		double minutes = 0.0;
 		{
 			std::lock_guard lock(_mutex);
@@ -132,19 +162,21 @@ namespace rff
 		}
 		if (minutes > 0.0) {
 			const double secs = minutes * 60.0;
-			const double perSec = static_cast<double>(_cfg.mode == CoalesceMode::Enforce ? s.suppressed : s.repeats - s.excluded) / secs;
-			r += std::format("  over {:.1f} min: {:.0f} applications/s, {:.1f} reached Papyrus/s, {:.2f} {}/s\n", minutes,
-				static_cast<double>(s.seen) / secs, static_cast<double>(s.deliverable) / secs, perSec,
-				_cfg.mode == CoalesceMode::Enforce ? "suppressed" : "would be suppressed");
+			// The verdict judges the potential (every eligible repeat), not only what
+			// passed the load condition, so it stays meaningful with onlyUnderLoad.
+			const double perSec = static_cast<double>(acted + s.passedNoLoad) / secs;
+			r += std::format("  over {:.1f} min: {:.0f} events/s, {:.1f} reached Papyrus/s, {:.2f} {}/s{}\n", minutes,
+				static_cast<double>(s.seen) / secs, static_cast<double>(s.deliverable) / secs, static_cast<double>(acted) / secs, verb,
+				_cfg.onlyUnderLoad ? std::format(" ({:.2f}/s repeats in total)", perSec) : std::string());
 			if (minutes >= 5.0) {
 				// Verdict thresholds: a handful of skipped script events per second is
 				// noise next to a VM that runs thousands of calls per second.
-				r += perSec < 5.0 ? "  verdict: little to gain on this setup - the storm is native engine work that scripts barely see; DryRun or Off is the right setting\n"
+				r += perSec < 5.0 ? "  verdict: little to gain on this setup - repeats rarely reach Papyrus; DryRun or Off is the right setting\n"
 								  : "  verdict: worthwhile - repeats reach Papyrus often enough that Enforce should measurably reduce script load\n";
 			}
 		}
 		for (const auto& [effect, n] : TopEffects(5)) {
-			r += std::format("  effect {:#010x}: {} repeats\n", effect, n);
+			r += std::format("  {} {:#010x}: {} repeats\n", _cfg.keyNoun, effect, n);
 		}
 		return r;
 	}

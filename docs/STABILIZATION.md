@@ -81,6 +81,31 @@ OnMagicEffectApply coalescing (DryRun, 100 ms window): 2048465 applications, 121
 2. If "reached Papyrus" is meaningful and the repeats are a large share of it, switch to `Enforce`.
 3. If any mod misbehaves, add its effect to `sCoalesceExcludeEffects`, or go back to `Off`.
 
+## Phase 2, part 2: OnHit coalescing and load-aware coalescing (implemented, opt-in)
+
+**OnHit.** `GameScript::CombatEventHandler` also handles `TESHitEvent`, the source of Papyrus `OnHit`. `RegisterForHitEvent` registrations are single-shot too, so the same proxy technique applies, through a second, independent gate: `sHitCoalescing = DryRun | Enforce`.
+
+| | OnHit |
+|---|---|
+| Repeat | Same target, weapon/spell (`sourceFormID`) and attacker within `iCoalesceWindowMs` |
+| Typical storms | Shotgun pellets, automatic fire, explosions and area effects hitting the same actor |
+| Never merged | Power, sneak, bash and timed-bash attacks, blocked hits, killing blows. These carry distinct facts in `OnHit`'s parameters, so they bypass the gate and are always delivered (and counted as "never coalesced") |
+| Opt-outs | `sHitCoalesceExcludeSources` (weapons or spells) |
+| Unchanged | Damage, the hit itself and every other sink (including RFF's own `Hit` event) |
+
+**Load-aware coalescing (`sCoalesceWhen`).** This is the "only when the VM is stressed" part of the plan. It applies to both gates:
+
+- `UnderLoad` (the default): a repeat is only skipped while the Papyrus monitor sees the VM as Elevated or Critical. While the VM keeps up, scripts get every event exactly as without RFF. Under load, the repeats are what gets cut first, before they become suspended stacks.
+- `Always`: every repeat is skipped, regardless of load.
+
+`UnderLoad` needs `bEnablePapyrusMonitor = true`; without the monitor the VM never counts as loaded, so nothing is skipped (RFF logs a warning). In DryRun the report shows what this setting *would* skip, how many repeats passed because the VM was Normal, and the per-second total of all repeats. The verdict judges that total, so it stays meaningful whatever the load was during the session.
+
+## Known error loops (`sIgnoreErrorScripts`)
+
+Some error loops are known and accepted: a mod you're working on, a merged or redirected setup. They kept the indicator on `ERROR FLOOD` and buried everything else. `sIgnoreErrorScripts` takes a comma list of script names (a trailing `*` matches a prefix). Those scripts are still counted and listed in the report, marked `[ignored]`, but they don't count toward the error rate or the flood state.
+
+Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
+
 ## Findings from the second in-game session (0.7.0, coalescing in DryRun)
 
 Same setup as before, about 31 minutes, `sMagicEffectCoalescing = DryRun`.
@@ -97,7 +122,7 @@ Same setup as before, about 31 minutes, `sMagicEffectCoalescing = DryRun`.
 
 **Verdict: OnMagicEffectApply coalescing is not worth enforcing on this setup.** The storm is native engine work; scripts see less than 1% of it, and the gate would save about one script event per second. DryRun did its job: it stopped an intervention that had nothing to gain. The report now prints this verdict automatically after 5 minutes of data.
 
-**What the Papyrus log adds.** It's from a separate, earlier launch. Hundreds of `Property iType on script simsettlementsv2:miscobjects:stageitem ... cannot be initialized because the value is the incorrect type` errors appear on items from SS2 add-on packs. That's the signature of add-ons built against a different SS2 version: a plausible source of the `None` arrays that the settlement manager trips over.
+**The SS2 error loop has a known cause.** The add-ons on this setup are compiled into fewer plugins, with redirection, by a separate tool (the Multiplexer project). The loop and the `Property iType ... incorrect type` errors on add-on items are a side effect of that, not a modlist fault RFF should act on. This is why `sIgnoreErrorScripts` exists.
 
 **RFF changes from this session (0.7.1):**
 
@@ -110,7 +135,7 @@ Same setup as before, about 31 minutes, `sMagicEffectCoalescing = DryRun`.
 
 Each part will be a separate INI switch, off by default, and tested against Buffout 4, MCM and common script-heavy mods.
 
-1. **Event storm damping for vanilla events.** When the VM is Elevated or Critical, coalesce repeated high-frequency vanilla events (`OnHit`, `OnItemAdded`, `OnMagicEffectApply`) per script object. This uses the same coalescing logic RFF's own bus already uses. It requires hooking the VM's event dispatch (`SendEvent`), through Address Library IDs for both runtimes.
+1. **Event storm damping for the remaining vanilla events.** `OnMagicEffectApply` and `OnHit` are done (above), without hooks. `OnItemAdded`/`OnItemRemoved` go through a different path (inventory event filters per script), and the rest would need the VM's event dispatch (`SendEvent`) hooked through Address Library IDs for both runtimes.
 2. **Per-script rate limits for flagged scripts.** Scripts the monitor identifies as runaway (sustained error spam, repeated presence in dumped stacks) get their *event deliveries* rate-limited. They're never stopped; their events are only spread out.
 3. **Dump prevention.** As suspended stacks approach the dump threshold, defer non-critical events (only the coalescable ones above) until the backlog drains.
 4. **Reporting first.** Before any of the above acts in a session, it will log what it *would* have done (a "dry run" mode). That way the benefit and the risk are visible on a real modlist before anything changes.
