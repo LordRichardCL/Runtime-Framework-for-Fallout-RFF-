@@ -156,7 +156,8 @@ namespace rff
 				rep.Add("delayed task", st->timerFired.load());
 				rep.Add("main-thread load", true,
 					std::format("{} (pump latency {:.1f} ms)", LoadLevelName(rt.Backpressure().Level()), rt.Backpressure().SmoothedLatencyMs()));
-				for (auto line : Split(rep.Format(), '\n')) {
+				const auto text = rep.Format();  // keep alive: Split returns views into it
+				for (auto line : Split(text, '\n')) {
 					if (!line.empty()) {
 						log::Log(line.starts_with("[FAIL]") ? log::Level::Warn : log::Level::Info, "SelfTest: {}", line);
 					}

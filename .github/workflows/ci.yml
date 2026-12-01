@@ -74,7 +74,7 @@ jobs:
 
   adapter-check:
     name: F4SE adapter type-check (Linux, clang)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # pinned: the checker's expected library noise depends on clang/fmt/spdlog versions
     steps:
       - uses: actions/checkout@v4
         with:

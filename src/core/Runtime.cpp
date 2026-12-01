@@ -572,7 +572,8 @@ namespace rff
 
 	void Runtime::LogDiagnostics() const
 	{
-		for (auto line : Split(DiagnosticsReport(), '\n')) {
+		const auto report = DiagnosticsReport();  // keep alive: Split returns views into it
+		for (auto line : Split(report, '\n')) {
 			if (!line.empty()) {
 				log::info("{}", line);
 			}

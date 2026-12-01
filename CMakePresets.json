@@ -9,10 +9,9 @@
     },
     {
       "name": "f4se",
-      "displayName": "F4SE plugin DLL (Windows, MSVC, vcpkg)",
+      "displayName": "F4SE plugin DLL (Windows, newest installed Visual Studio, vcpkg)",
       "binaryDir": "${sourceDir}/build-f4se",
-      "generator": "Visual Studio 17 2022",
-      "architecture": "x64",
+      "architecture": { "value": "x64", "strategy": "set" },
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "RFF_BUILD_F4SE": "ON",
