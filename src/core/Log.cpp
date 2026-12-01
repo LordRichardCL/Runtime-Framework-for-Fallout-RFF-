@@ -109,6 +109,12 @@ namespace rff::log
 		}
 	}
 
+	void CloseFile()
+	{
+		std::lock_guard lock(g_mutex);
+		g_file.close();
+	}
+
 	void Flush()
 	{
 		std::lock_guard lock(g_mutex);

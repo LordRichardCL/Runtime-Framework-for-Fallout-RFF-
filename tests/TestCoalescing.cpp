@@ -233,9 +233,12 @@ TEST_CASE("Log: local-time timestamps with milliseconds, flushed without a warni
 	CHECK(log::OpenFile(path));
 	log::info("hello {}", 42);  // info: flushed by the time-based flush or OpenFile's next call
 	log::Flush();
-	std::ifstream f(path);
 	std::string line;
-	std::getline(f, line);
+	{
+		std::ifstream f(path);
+		std::getline(f, line);
+	}
+	log::CloseFile();  // Windows can't delete a file that is still open
 	log::SetSink([](log::Level, std::string_view) {});
 	CHECK(std::regex_search(line, std::regex(R"(^\[\d\d:\d\d:\d\d\.\d\d\d\] \[info\] \[tid \d+\] hello 42$)")));
 	std::filesystem::remove(path);

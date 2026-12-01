@@ -31,6 +31,8 @@ namespace rff::log
 	void SetSink(Sink sink);  // replaces the file sink (used by tests)
 	void Write(Level level, std::string_view message);
 	void Flush();
+	// Flushes and closes the log file (later messages go to stderr until reopened).
+	void CloseFile();
 
 	template <class... Args>
 	void Log(Level level, std::format_string<Args...> fmt, Args&&... args)
