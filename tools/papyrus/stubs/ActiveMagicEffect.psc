@@ -1,0 +1,1 @@
+Scriptname ActiveMagicEffect extends ScriptObject Native Hidden

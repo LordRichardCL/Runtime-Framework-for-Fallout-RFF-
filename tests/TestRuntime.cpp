@@ -7,6 +7,7 @@
 #include "rff/CApi.h"
 #include "rff/Runtime.h"
 #include "rff/SelfTest.h"
+#include "rff/Status.h"
 
 using namespace rff;
 using namespace rfftest;
@@ -302,4 +303,68 @@ TEST_CASE("SelfTest: reports failures when the game side is broken")
 	CHECK(text.find("[FAIL] player snapshot") != std::string::npos);
 	CHECK(text.find("[FAIL] load order lookup") != std::string::npos);
 	CHECK(text.find("[PASS] event bus round trip") != std::string::npos);
+}
+
+TEST_CASE("Status: indicator text and health levels")
+{
+	Harness h;
+	Config::Indicator cfg;
+	StatusTracker tracker(cfg);
+	auto t0 = Clock::now();
+	auto s = tracker.Update(h.runtime, t0);
+	CHECK(s.level == HealthLevel::Warn);  // not ready yet
+	CHECK(s.text.starts_with(std::string("RFF ") + kVersionString + " | STARTING"));
+
+	h.runtime.OnDataLoaded();
+	for (int i = 0; i < 50; ++i) {
+		h.runtime.PostCustomEvent("tick", 0, 0, 0, 0, 0);
+	}
+	s = tracker.Update(h.runtime, t0 + std::chrono::seconds(1));
+	CHECK(s.level == HealthLevel::Ok);
+	CHECK(s.color == cfg.colorOk);
+	CHECK(s.text.find("| OK | Normal | 50 ev/s") != std::string::npos);
+	CHECK(s.text.find("test") == std::string::npos);  // self-test never ran
+
+	h.runtime.RecordSelfTest(13, 14);
+	s = tracker.Update(h.runtime, t0 + std::chrono::seconds(2));
+	CHECK(s.level == HealthLevel::Warn && s.color == cfg.colorWarn);
+	CHECK(s.text.find("CHECK LOG") != std::string::npos && s.text.find("test 13/14") != std::string::npos);
+
+	h.runtime.RecordSelfTest(14, 14);
+	h.runtime.Backpressure().ForceLevel(LoadLevel::Critical);
+	s = tracker.Update(h.runtime, t0 + std::chrono::seconds(3));
+	CHECK(s.level == HealthLevel::Error && s.color == cfg.colorError);
+	CHECK(s.text.find("OVERLOADED | Critical") != std::string::npos);
+	h.runtime.Backpressure().ForceLevel(std::nullopt);
+
+	cfg.showLoad = cfg.showEventRate = cfg.showSelfTest = false;
+	StatusTracker minimal(cfg);
+	CHECK(minimal.Update(h.runtime, t0).text == std::string("RFF ") + kVersionString + " | OK");
+}
+
+TEST_CASE("Config: indicator section parses, clamps and validates")
+{
+	const auto c = Config::FromIni(IniDocument::Parse(R"(
+[Indicator]
+bEnabled = false
+sPosition = BottomLeft
+iFontSize = 200
+iColorOk = 0x00FF00
+fOpacity = 3
+iUpdateMs = 5
+bNotifyOnLoad = false
+)"));
+	CHECK(!c.indicator.enabled);
+	CHECK(c.indicator.position == "BottomLeft");
+	CHECK_EQ(c.indicator.fontSize, 72);
+	CHECK_EQ(c.indicator.colorOk, 0x00FF00u);
+	CHECK_NEAR(c.indicator.opacity, 1.0, 1e-6);
+	CHECK_EQ(c.indicator.updateMs, 100u);
+	CHECK(!c.indicator.notifyOnLoad);
+	const auto bad = Config::FromIni(IniDocument::Parse("[Indicator]\nsPosition = Middle\n"));
+	CHECK(bad.indicator.position == "TopRight");
+	// The shipped INI must parse to the documented defaults.
+	const auto shipped = Config::Load(std::string(RFF_SOURCE_DIR) + "/config/RuntimeFramework.ini");
+	CHECK(shipped.indicator.enabled && shipped.indicator.position == "TopRight");
+	CHECK(shipped.general.selfTestOnLoad);
 }

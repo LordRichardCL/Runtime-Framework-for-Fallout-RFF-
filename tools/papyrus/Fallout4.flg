@@ -1,0 +1,9 @@
+/ Fallout 4 user flags, in Caprica's flag-file syntax (same bit indices as the
+/ Creation Kit's Institute_Papyrus_Flags.flg, so compiled flags mean the same thing).
+Flag Hidden 0 { Script Property Group }
+Flag Conditional 1 { Script Variable }
+Flag Default 2 { Property }
+Flag CollapsedOnRef 3 { Group }
+Flag CollapsedOnBase 4 { Group }
+Flag Mandatory 5 { Property }
+Flag Collapsed CollapsedOnRef & CollapsedOnBase

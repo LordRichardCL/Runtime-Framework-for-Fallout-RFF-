@@ -9,6 +9,7 @@
 
 #include "EventSinks.h"
 #include "GameActions.h"
+#include "Indicator.h"
 #include "Papyrus.h"
 #include "Platform.h"
 
@@ -80,6 +81,19 @@ namespace rff::f4se
 
 		// ---------------------------------------------------------- messaging
 
+		// Optional: run the self-test shortly after a game starts or loads, so a
+		// full health check needs no compiled Papyrus at all (bSelfTestOnLoad).
+		void MaybeScheduleSelfTest()
+		{
+			if (!g_runtime || !g_runtime->GetConfig().general.selfTestOnLoad) {
+				return;
+			}
+			g_runtime->Tasks().Schedule(std::chrono::seconds(4), [](TaskContext&) {
+				GetRuntime().RunOnMainThread(papyrus::LaunchSelfTest);
+			}, TaskPriority::Low);
+			log::info("Self-test scheduled (bSelfTestOnLoad); results in ~5 seconds");
+		}
+
 		void OnGameDataReady()
 		{
 			static bool once = false;
@@ -92,6 +106,7 @@ namespace rff::f4se
 			g_runtime->Start();
 			StartPollers();
 			g_runtime->OnDataLoaded();
+			StartIndicator();
 
 			// Sanity checks: surface misconfiguration early and loudly in the log.
 			if (!F4SE::GetTaskInterface()) {
@@ -124,11 +139,15 @@ namespace rff::f4se
 					OnGameDataReady();  // in case data-ready was missed (defensive)
 					g_runtime->OnNewGame();
 					ResetPollers();
+					NotifyLoaded();
+					MaybeScheduleSelfTest();
 				}
 				break;
 			case F4SE::MessagingInterface::kPostLoadGame:
 				if (g_runtime) {
 					g_runtime->OnPostLoadGame();
+					NotifyLoaded();
+					MaybeScheduleSelfTest();
 				}
 				break;
 			default:

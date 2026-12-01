@@ -14,6 +14,8 @@
 
 namespace rff::f4se::papyrus
 {
+	void LaunchSelfTest();
+
 	namespace
 	{
 		using VM = RE::BSScript::IVirtualMachine;
@@ -228,12 +230,7 @@ namespace rff::f4se::papyrus
 
 		Str RunSelfTestNative(std::monostate)
 		{
-			RT().RunOnMainThread([] {
-				RunSelfTest(GetRuntime(), HostChecks(), [](const SelfTestReport& r) {
-					const auto summary = r.Summary() + (r.AllPassed() ? "" : " - see RuntimeFramework.log");
-					RE::SendHUDMessage::ShowHUDMessage(summary.c_str(), nullptr, false, false);
-				});
-			});
+			RT().RunOnMainThread(LaunchSelfTest);
 			return Str("Runtime Framework self-test started; results in RuntimeFramework.log in ~1 second");
 		}
 
@@ -542,6 +539,14 @@ namespace rff::f4se::papyrus
 			const auto r = RT().Rules().Find(S(id));
 			return r && !r->disabled;
 		}
+	}
+
+	void LaunchSelfTest()
+	{
+		RunSelfTest(GetRuntime(), HostChecks(), [](const SelfTestReport& r) {
+			const auto summary = r.Summary() + (r.AllPassed() ? "" : " - see RuntimeFramework.log");
+			RE::SendHUDMessage::ShowHUDMessage(summary.c_str(), nullptr, false, false);
+		});
 	}
 
 	bool Bind(VM* vm)

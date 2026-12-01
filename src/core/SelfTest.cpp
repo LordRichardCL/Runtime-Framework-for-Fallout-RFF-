@@ -162,6 +162,7 @@ namespace rff
 						log::Log(line.starts_with("[FAIL]") ? log::Level::Warn : log::Level::Info, "SelfTest: {}", line);
 					}
 				}
+				rt.RecordSelfTest(static_cast<std::uint32_t>(rep.Passed()), static_cast<std::uint32_t>(rep.items.size()));
 				if (st->done) {
 					st->done(rep);
 				}

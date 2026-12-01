@@ -126,6 +126,7 @@ namespace rff
 		Config c;
 		c.general.logLevel = log::ParseLevel(ini.GetString("General", "sLogLevel", "info"));
 		c.general.enableProfiling = ini.GetBool("General", "bEnableProfiling", c.general.enableProfiling);
+		c.general.selfTestOnLoad = ini.GetBool("General", "bSelfTestOnLoad", c.general.selfTestOnLoad);
 
 		auto& e = c.eventBus;
 		e.queueCapacity = Clamped<std::uint32_t>(ini.GetInt("EventBus", "iQueueCapacity", e.queueCapacity), 256, 1 << 20);
@@ -147,6 +148,29 @@ namespace rff
 		s.criticalLatencyMs = Clamped<std::uint32_t>(ini.GetInt("Safety", "iCriticalLatencyMs", s.criticalLatencyMs), s.elevatedLatencyMs + 1, 60000);
 		s.quarantineAfterFailures = Clamped<std::uint32_t>(ini.GetInt("Safety", "iQuarantineAfterFailures", s.quarantineAfterFailures), 1, 100000);
 		s.slowHandlerMs = Clamped<std::uint32_t>(ini.GetInt("Safety", "iSlowHandlerMs", s.slowHandlerMs), 1, 60000);
+
+		auto& ind = c.indicator;
+		ind.enabled = ini.GetBool("Indicator", "bEnabled", ind.enabled);
+		ind.position = ini.GetString("Indicator", "sPosition", ind.position);
+		if (!IEquals(ind.position, "TopRight") && !IEquals(ind.position, "TopLeft") && !IEquals(ind.position, "BottomRight") &&
+			!IEquals(ind.position, "BottomLeft")) {
+			log::warn("Config: [Indicator] sPosition = '{}' is not TopRight/TopLeft/BottomRight/BottomLeft, using TopRight", ind.position);
+			ind.position = "TopRight";
+		}
+		ind.marginX = Clamped<std::int32_t>(ini.GetInt("Indicator", "iMarginX", ind.marginX), 0, 2000);
+		ind.marginY = Clamped<std::int32_t>(ini.GetInt("Indicator", "iMarginY", ind.marginY), 0, 2000);
+		ind.fontSize = Clamped<std::int32_t>(ini.GetInt("Indicator", "iFontSize", ind.fontSize), 6, 72);
+		ind.font = ini.GetString("Indicator", "sFont", ind.font);
+		ind.embedFonts = ini.GetBool("Indicator", "bEmbedFonts", ind.embedFonts);
+		ind.opacity = static_cast<float>(std::clamp(ini.GetFloat("Indicator", "fOpacity", ind.opacity), 0.05, 1.0));
+		ind.colorOk = Clamped<std::uint32_t>(ini.GetInt("Indicator", "iColorOk", ind.colorOk), 0, 0xFFFFFF);
+		ind.colorWarn = Clamped<std::uint32_t>(ini.GetInt("Indicator", "iColorWarn", ind.colorWarn), 0, 0xFFFFFF);
+		ind.colorError = Clamped<std::uint32_t>(ini.GetInt("Indicator", "iColorError", ind.colorError), 0, 0xFFFFFF);
+		ind.updateMs = Clamped<std::uint32_t>(ini.GetInt("Indicator", "iUpdateMs", ind.updateMs), 100, 60000);
+		ind.showLoad = ini.GetBool("Indicator", "bShowLoad", ind.showLoad);
+		ind.showEventRate = ini.GetBool("Indicator", "bShowEventRate", ind.showEventRate);
+		ind.showSelfTest = ini.GetBool("Indicator", "bShowSelfTest", ind.showSelfTest);
+		ind.notifyOnLoad = ini.GetBool("Indicator", "bNotifyOnLoad", ind.notifyOnLoad);
 
 		auto& r = c.rules;
 		r.directory = ini.GetString("Rules", "sDirectory", r.directory);

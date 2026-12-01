@@ -1,0 +1,64 @@
+#include "rff/Status.h"
+
+#include <cmath>
+#include <format>
+
+#include "rff/Runtime.h"
+
+namespace rff
+{
+	StatusSnapshot StatusTracker::Update(Runtime& rt, TimePoint now)
+	{
+		auto& prof = rt.GetProfiler();
+		const auto published = prof.Total(&Profiler::TypeCounters::published);
+		const auto dropped = prof.Total(&Profiler::TypeCounters::dropped);
+		const bool first = _lastTime == TimePoint{};
+		if (!first) {
+			const float secs = std::chrono::duration<float>(now - _lastTime).count();
+			if (secs > 0.0f) {
+				const float inst = static_cast<float>(published - _lastPublished) / secs;
+				_rate = _rate == 0.0f ? inst : _rate * 0.5f + inst * 0.5f;  // light smoothing
+			}
+		}
+		const bool droppedRecently = !first && dropped > _lastDropped;
+		_lastPublished = published;
+		_lastDropped = dropped;
+		_lastTime = now;
+
+		const auto load = rt.Backpressure().Level();
+		const auto test = rt.LastSelfTest();
+		const bool testFailed = test.total > 0 && test.passed < test.total;
+
+		StatusSnapshot s;
+		std::string state;
+		if (!rt.IsReady()) {
+			s.level = HealthLevel::Warn;
+			state = "STARTING";
+		} else if (load == LoadLevel::Critical) {
+			s.level = HealthLevel::Error;
+			state = "OVERLOADED";
+		} else if (testFailed) {
+			s.level = HealthLevel::Warn;
+			state = "CHECK LOG";
+		} else if (load == LoadLevel::Elevated || droppedRecently) {
+			s.level = HealthLevel::Warn;
+			state = "BUSY";
+		} else {
+			s.level = HealthLevel::Ok;
+			state = "OK";
+		}
+
+		s.text = std::format("RFF {} | {}", kVersionString, state);
+		if (_cfg.showLoad) {
+			s.text += std::format(" | {}", LoadLevelName(load));
+		}
+		if (_cfg.showEventRate) {
+			s.text += std::format(" | {} ev/s", static_cast<int>(std::lround(_rate)));
+		}
+		if (_cfg.showSelfTest && test.total > 0) {
+			s.text += std::format(" | test {}/{}", test.passed, test.total);
+		}
+		s.color = s.level == HealthLevel::Ok ? _cfg.colorOk : (s.level == HealthLevel::Warn ? _cfg.colorWarn : _cfg.colorError);
+		return s;
+	}
+}

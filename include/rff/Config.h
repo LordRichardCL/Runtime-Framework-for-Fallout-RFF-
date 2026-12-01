@@ -34,6 +34,7 @@ namespace rff
 		{
 			log::Level logLevel{ log::Level::Info };
 			bool enableProfiling{ false };
+			bool selfTestOnLoad{ false };  // run the self-test a few seconds after every new game / load
 		} general;
 
 		struct EventBus
@@ -62,6 +63,27 @@ namespace rff
 			std::uint32_t quarantineAfterFailures{ 16 }; // consecutive delivery failures before a subscriber is dropped
 			std::uint32_t slowHandlerMs{ 50 };           // handler duration considered "slow" (when measurable)
 		} safety;
+
+		// On-screen status indicator (HUD corner label) and load notification.
+		struct Indicator
+		{
+			bool enabled{ true };
+			std::string position{ "TopRight" };  // TopRight | TopLeft | BottomRight | BottomLeft
+			std::int32_t marginX{ 24 };          // HUD stage units (1280x720 baseline)
+			std::int32_t marginY{ 24 };
+			std::int32_t fontSize{ 14 };
+			std::string font{ "$MAIN_Font_Bold" };
+			bool embedFonts{ true };
+			float opacity{ 0.85f };
+			std::uint32_t colorOk{ 0x3CFF6E };
+			std::uint32_t colorWarn{ 0xFFC23C };
+			std::uint32_t colorError{ 0xFF4B3C };
+			std::uint32_t updateMs{ 1000 };
+			bool showLoad{ true };
+			bool showEventRate{ true };
+			bool showSelfTest{ true };
+			bool notifyOnLoad{ true };           // one-time HUD notification after each load
+		} indicator;
 
 		struct Rules
 		{

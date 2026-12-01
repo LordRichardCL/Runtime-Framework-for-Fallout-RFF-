@@ -4,7 +4,9 @@ A first test session, from cheapest to most involved. Each step says what to loo
 
 ## 0. Get a build
 
-- **Easiest:** open the latest successful CI run in GitHub Actions and download the **`RuntimeFramework-mod`** artifact. It's a ready `Data/` folder.
+- **Easiest:** open the latest successful CI run in GitHub Actions and download the **`RuntimeFramework-mod`** artifact. It contains:
+  - `Data/`: the DLL and PDB, the INI, example rules, and the Papyrus sources. When the Caprica step succeeded, it also has compiled `Data/Scripts/RFF/*.pex`.
+  - `Optional/Example/`: the example script, compiled.
 - **Local:** see "Building" in the README. The build stages the same folder at `build-f4se/dist/Data/`.
 
 Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also need:
@@ -12,40 +14,51 @@ Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also ne
 - **F4SE** for your runtime: 0.6.23 for 1.10.163, or 0.7.x for Next-Gen.
 - **Address Library for F4SE Plugins**, matching your runtime.
 
-## 1. Does the plugin load?
+## 1. Does the plugin load? (zero setup)
 
-Start the game and get to the main menu, then check:
+With the shipped INI, just load a save (or start a new game). Within about 5 seconds you should see:
 
-- **`F4SE/f4se.log`:** `RuntimeFramework.dll` is listed as loaded. On 1.10.163 the line comes from the Query path; on NG it comes from the version data.
-- **`RuntimeFramework.log`:**
-  - `Runtime Framework 0.5.0 loaded`
-  - `Papyrus: native functions bound`
-  - after data loads: `EventSinks: registered …` (×7), then `Runtime Framework ready: N worker threads, M rules`
+1. **A HUD notification:** `Runtime Framework 0.5.0 active (1.10.163)` (or `Next-Gen`).
+2. **A status label in the top-right corner of the HUD,** for example `RFF 0.5.0 | OK | Normal | 12 ev/s | test 16/16`:
+   - **green** means healthy;
+   - **amber** means busy, still starting, or a failed self-test check (`CHECK LOG`);
+   - **red** means overloaded.
 
-A missing log means F4SE didn't load the DLL. Check the F4SE and Address Library versions first.
+   The `ev/s` number moves as things happen around you (combat, looting), which shows the event pipeline is live.
+3. **A HUD message from the self-test,** which runs automatically: `RFF self-test: N/N passed`.
 
-## 2. Self-test (one console command)
+The self-test checks:
 
-Load a save, open the console (`~`) and run:
+- the runtime and worker threads;
+- all 7 engine event sinks registered;
+- the Papyrus VM and F4SE interfaces, plus which runtime it detected;
+- load order and form resolution;
+- the player snapshot, loaded-actor scan, world facts and inventory read;
+- the data store, and the rule engine evaluated against the real player;
+- the event bus round trip, the worker thread and delayed tasks;
+- the main-thread load level.
+
+**Any `[FAIL]` line in `RuntimeFramework.log` is the first thing to report.** The log also confirms each stage of startup:
+
+- `Runtime Framework 0.5.0 loaded`
+- `Papyrus: native functions bound`
+- `EventSinks: registered …` (×7)
+- `Runtime Framework ready: …`
+- `Indicator: attached to HUDMenu …`
+
+**If nothing at all appears**, F4SE didn't load the DLL. Check `F4SE/f4se.log`, and confirm the F4SE and Address Library versions match your game.
+
+**If the notification appears but there's no corner label**, the font didn't resolve. In the INI's `[Indicator]` section, try `sFont = $MAIN_Font`, or `bEmbedFonts = false`. You can also move the label (`sPosition`, `iMarginX`/`iMarginY`) if another HUD mod sits there.
+
+Once everything passes, set `bSelfTestOnLoad = false`. Set `[Indicator] bEnabled = false` too if you don't want the label.
+
+## 2. Self-test on demand (console)
+
+This needs the compiled scripts: `Data/Scripts/RFF/*.pex`. They're in the CI package when available; otherwise compile `Scripts/Source/User/RFF/*.psc` with the Creation Kit. Then, in the console:
 
 ```
 cgf "RFF:Runtime.RunSelfTest"
 ```
-
-Within about a second the HUD shows `RFF self-test: N/N passed`, and the log lists every check as `[PASS]` or `[FAIL]`. It covers:
-
-- runtime and worker threads;
-- the "engine event sinks" check, all 7 registered;
-- Papyrus VM and F4SE interfaces, plus which runtime it detected (OG/NG);
-- load order and form resolution;
-- player snapshot, loaded-actor scan, world facts, inventory read;
-- the data store and the rule engine evaluated against the real player;
-- the event bus round trip, the worker thread and delayed tasks;
-- the current main-thread load level.
-
-**Any `[FAIL]` line is the first thing to report.** It names the subsystem and the detail.
-
-> The Papyrus source must be compiled for `cgf` to find `RFF:Runtime`. Compile `Scripts/Source/User/RFF/*.psc` with the Creation Kit compiler, or use the compiled `.pex` files once they ship.
 
 ## 3. Events reach Papyrus
 

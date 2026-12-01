@@ -118,6 +118,18 @@ namespace rff
 		void UnregisterRuleCallback(Receiver r, std::string_view domain);
 
 		// ---------------------------------------------------------- diagnostics
+		struct SelfTestResult
+		{
+			std::uint32_t passed{ 0 };
+			std::uint32_t total{ 0 };  // 0 = never run
+		};
+		void RecordSelfTest(std::uint32_t passed, std::uint32_t total) noexcept { _selfTest.store((std::uint64_t(passed) << 32) | total); }
+		[[nodiscard]] SelfTestResult LastSelfTest() const noexcept
+		{
+			const auto v = _selfTest.load();
+			return { static_cast<std::uint32_t>(v >> 32), static_cast<std::uint32_t>(v & 0xFFFFFFFFu) };
+		}
+
 		[[nodiscard]] std::string DiagnosticsReport() const;
 		void LogDiagnostics() const;
 
@@ -170,6 +182,7 @@ namespace rff
 		std::atomic<std::uint64_t> _triggerThrottled{ 0 };
 		std::atomic<std::uint64_t> _triggerRuns{ 0 };
 
+		std::atomic<std::uint64_t> _selfTest{ 0 };
 		TaskId _maintenanceTask{ 0 };
 		std::atomic<bool> _ready{ false };
 		bool _started{ false };

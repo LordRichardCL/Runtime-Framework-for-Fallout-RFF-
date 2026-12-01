@@ -66,6 +66,35 @@ jobs:
         run: cmake --preset f4se
       - name: Build
         run: cmake --build --preset f4se --parallel
+      # Compiled Papyrus (.pex) via Caprica, the MIT-licensed Papyrus compiler,
+      # against compile-only stubs of the vanilla scripts (tools/papyrus/stubs).
+      # Best effort: a failure here never blocks the DLL package.
+      - name: Build Caprica (Papyrus compiler)
+        id: caprica
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/Orvid/Caprica "$env:RUNNER_TEMP/caprica"
+          git -C "$env:RUNNER_TEMP/caprica" checkout --quiet e4dee08
+          cmake -S "$env:RUNNER_TEMP/caprica" -B "$env:RUNNER_TEMP/caprica/build" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build "$env:RUNNER_TEMP/caprica/build" --config Release --parallel
+          $exe = Get-ChildItem -Recurse "$env:RUNNER_TEMP/caprica/build" -Filter Caprica.exe | Select-Object -First 1
+          if (-not $exe) { throw "Caprica.exe not found" }
+          "CAPRICA=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Compile Papyrus scripts
+        if: steps.caprica.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = "build-f4se/dist/Data/Scripts"
+          & $env:CAPRICA -g fallout4 -f tools/papyrus/Fallout4.flg -i "tools/papyrus/stubs;papyrus/Source/User" `
+            -R -o $out papyrus/Source/User
+          if ($LASTEXITCODE -ne 0) { throw "Caprica failed on the RFF API scripts" }
+          & $env:CAPRICA -g fallout4 -f tools/papyrus/Fallout4.flg -i "tools/papyrus/stubs;papyrus/Source/User" `
+            -o "build-f4se/dist/Optional/Example/Data/Scripts" papyrus/Examples
+          if ($LASTEXITCODE -ne 0) { throw "Caprica failed on the example script" }
+          Get-ChildItem -Recurse build-f4se/dist -Filter *.pex | ForEach-Object { $_.FullName }
       - name: Upload mod package
         uses: actions/upload-artifact@v4
         with:
