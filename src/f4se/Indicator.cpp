@@ -142,7 +142,14 @@ namespace rff::f4se
 			auto* tasks = F4SE::GetTaskInterface();
 			// Never queue more than one update: if the UI is busy we just refresh less often.
 			if (tasks && !g_pending.exchange(true)) {
-				tasks->AddUITask(UpdateOnUIThread);
+				tasks->AddUITask([] {
+					try {
+						UpdateOnUIThread();
+					} catch (const std::exception& ex) {
+						g_pending = false;
+						log::error("Indicator: update threw: {}", ex.what());
+					}
+				});
 			}
 		}, TaskPriority::Low);
 		log::info("Indicator: enabled ({}, every {} ms)", Cfg().position, Cfg().updateMs);

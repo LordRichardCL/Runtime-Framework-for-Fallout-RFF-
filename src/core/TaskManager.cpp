@@ -50,7 +50,17 @@ namespace rff
 			_started = false;
 		}
 		CancelAll();
-		_stopping = true;
+		// Set the flag while holding each waiter's mutex: a worker that has just
+		// evaluated its wait predicate (still false) but not yet blocked would
+		// otherwise miss the notification and sleep forever (lost wakeup), hanging
+		// the join below -- i.e. the game on exit.
+		{
+			std::lock_guard lock(_mutex);
+			_stopping = true;
+		}
+		{
+			std::lock_guard lock(_timerMutex);
+		}
 		_workCv.notify_all();
 		_timerCv.notify_all();
 		for (auto& t : _workers) {

@@ -319,6 +319,7 @@ TEST_CASE("Status: indicator text and health levels")
 	for (int i = 0; i < 50; ++i) {
 		h.runtime.PostCustomEvent("tick", 0, 0, 0, 0, 0);
 	}
+	CHECK(h.Until([&] { return h.runtime.LastEvent().name == "tick"; }));  // observed on the dispatcher thread
 	s = tracker.Update(h.runtime, t0 + std::chrono::seconds(1));
 	CHECK(s.level == HealthLevel::Ok);
 	CHECK(s.color == cfg.colorOk);
@@ -337,7 +338,9 @@ TEST_CASE("Status: indicator text and health levels")
 	CHECK(s.text.find("OVERLOADED | Critical") != std::string::npos);
 	h.runtime.Backpressure().ForceLevel(std::nullopt);
 
-	cfg.showLoad = cfg.showEventRate = cfg.showSelfTest = false;
+	CHECK(s.text.find("| last tick") != std::string::npos);  // the 50 posted events
+
+	cfg.showLoad = cfg.showEventRate = cfg.showSelfTest = cfg.showLastEvent = false;
 	StatusTracker minimal(cfg);
 	CHECK(minimal.Update(h.runtime, t0).text == std::string("RFF ") + kVersionString + " | OK");
 }
@@ -367,4 +370,92 @@ bNotifyOnLoad = false
 	const auto shipped = Config::Load(std::string(RFF_SOURCE_DIR) + "/config/RuntimeFramework.ini");
 	CHECK(shipped.indicator.enabled && shipped.indicator.position == "TopRight");
 	CHECK(shipped.general.selfTestOnLoad);
+}
+
+TEST_CASE("Debug: trace list parsing")
+{
+	std::vector<std::string> unknown;
+	auto t = Runtime::ParseTraceList(" Hit , OnDeath,bogus,", &unknown);
+	CHECK(t[static_cast<std::size_t>(EventType::Hit)] && t[static_cast<std::size_t>(EventType::Death)]);
+	CHECK(!t[static_cast<std::size_t>(EventType::Equip)]);
+	CHECK(unknown == std::vector<std::string>{ "bogus" });
+	t = Runtime::ParseTraceList("all");
+	CHECK(std::all_of(t.begin(), t.end(), [](bool b) { return b; }));
+}
+
+TEST_CASE("Debug: event trace writes rate-limited log lines")
+{
+	std::mutex m;
+	std::vector<std::string> lines;
+	log::SetSink([&](log::Level, std::string_view msg) {
+		std::lock_guard l(m);
+		lines.emplace_back(msg);
+	});
+	{
+		auto c = Harness::MakeConfig();
+		c.debug.traceEvents = "Hit";
+		c.debug.traceMaxPerSecond = 3;
+		Harness h(c);
+		for (int i = 0; i < 10; ++i) {
+			Event e;
+			e.type = EventType::Hit;
+			e.source = 0x14;
+			e.target = static_cast<FormID>(i + 1);
+			h.runtime.Events().Publish(e);
+		}
+		Event d;
+		d.type = EventType::Death;  // not traced
+		h.runtime.Events().Publish(d);
+		CHECK(h.Until([&] { return h.runtime.LastEvent().name == "Death"; }));
+	}
+	log::SetSink([](log::Level, std::string_view) {});
+	std::size_t traced = 0;
+	for (const auto& l : lines) {
+		if (l.starts_with("Trace: Hit")) {
+			++traced;
+			CHECK(l.find("source=0x00000014") != std::string::npos);
+		}
+		CHECK(!l.starts_with("Trace: Death"));
+	}
+	CHECK_EQ(traced, 3u);  // burst capped at iTraceMaxPerSecond
+}
+
+TEST_CASE("Debug: disabling Papyrus delivery keeps caches fed and registrations alive")
+{
+	auto c = Harness::MakeConfig();
+	c.debug.enablePapyrusDelivery = false;
+	Harness h(c);
+	h.runtime.Events().Subscribe({ 7, 1 }, EventType::Hit);
+	Event e;
+	e.type = EventType::Hit;
+	e.source = 0x14;
+	e.target = 0xBAD;
+	h.runtime.Events().Publish(e);
+	CHECK(h.Until([&] { return h.runtime.ActorCache().Get(0xBAD).has_value() && h.runtime.Events().GetStats().outbound == 0; }));
+	for (int i = 0; i < 20; ++i) {
+		h.sched.RunFrame();
+	}
+	CHECK_EQ(h.sink.Snapshot().size(), 0u);
+	CHECK_EQ(h.runtime.Events().SubscriptionCount(), 1u);
+	CHECK_EQ(h.runtime.Events().GetStats().quarantined, 0u);
+}
+
+TEST_CASE("Config: debug section")
+{
+	const auto c = Config::FromIni(IniDocument::Parse(R"(
+[Debug]
+bEnableEventSinks = false
+bEnablePollers = 0
+bEnablePapyrusDelivery = off
+sTraceEvents = Hit, Death
+iTraceMaxPerSecond = 0
+[Indicator]
+bShowLastEvent = false
+)"));
+	CHECK(!c.debug.enableEventSinks && !c.debug.enablePollers && !c.debug.enablePapyrusDelivery);
+	CHECK(c.debug.traceEvents == "Hit, Death");
+	CHECK_EQ(c.debug.traceMaxPerSecond, 1u);
+	CHECK(!c.indicator.showLastEvent);
+	const auto d = Config::FromIni(IniDocument::Parse(""));
+	CHECK(d.debug.enableEventSinks && d.debug.enablePollers && d.debug.enablePapyrusDelivery && d.debug.traceEvents.empty());
 }

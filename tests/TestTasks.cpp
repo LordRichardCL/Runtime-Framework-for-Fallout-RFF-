@@ -123,3 +123,18 @@ TEST_CASE("ResultStore: put/get/release/expire and capacity eviction")
 	CHECK_EQ(rs.Expire(), 1u);
 	CHECK_EQ(rs.Count(c), -1);
 }
+
+TEST_CASE("Tasks: rapid start/stop never hangs (lost-wakeup regression)")
+{
+	// Before the fix, Stop() set its flag without the workers' mutex; a worker
+	// between its predicate check and blocking could miss the notify forever.
+	for (int i = 0; i < 300; ++i) {
+		TaskManager tm(4);
+		tm.Start();
+		if (i % 3 == 0) {
+			tm.Submit([](TaskContext&) {});
+		}
+		tm.Stop();
+	}
+	CHECK(true);
+}

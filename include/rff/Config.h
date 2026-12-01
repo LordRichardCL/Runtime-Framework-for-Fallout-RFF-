@@ -82,8 +82,19 @@ namespace rff
 			bool showLoad{ true };
 			bool showEventRate{ true };
 			bool showSelfTest{ true };
+			bool showLastEvent{ true };          // "| last Hit": proves events are flowing
 			bool notifyOnLoad{ true };           // one-time HUD notification after each load
 		} indicator;
+
+		// Troubleshooting switches: turn subsystems off individually to narrow a problem down.
+		struct Debug
+		{
+			bool enableEventSinks{ true };       // engine event hooks (Hit, Death, ItemAdded, ...)
+			bool enablePollers{ true };          // combat/weather/location sampling and watches
+			bool enablePapyrusDelivery{ true };  // false: events still feed caches/rules, scripts get nothing
+			std::string traceEvents;             // "" = off, "All", or a list: "Hit,Death,ItemAdded"
+			std::uint32_t traceMaxPerSecond{ 20 };
+		} debug;
 
 		struct Rules
 		{

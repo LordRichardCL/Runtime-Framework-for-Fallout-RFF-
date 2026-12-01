@@ -37,6 +37,15 @@ namespace rff::f4se
 			GetRuntime().Events().Publish(e);
 		}
 
+		// An exception must never unwind into the engine's event dispatch.
+		void SinkFailed(const char* sink, const char* what)
+		{
+			static std::atomic<int> reported{ 0 };
+			if (reported.fetch_add(1) < 20) {
+				log::error("EventSinks: {} threw: {} (event skipped)", sink, what);
+			}
+		}
+
 		template <class T>
 		FormID Id(const RE::NiPointer<T>& p)
 		{
@@ -51,18 +60,25 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::TESHitEvent& e, RE::BSTEventSource<RE::TESHitEvent>*) override
 			{
-				const FormID aggressor = Id(e.cause);
-				const FormID victim = Id(e.target);
-				const float damage = e.usesHitData ? e.hitData.totalDamage : 0.0f;
-				std::uint32_t aux = 0;
-				if (HasRuntime() && GetRuntime().Events().HasSubscribers(EventType::Hit)) {
-					aux = GetRuntime().Aux().Put({
-						{ "projectile", Value(FormRef{ e.projectileFormID }) },
-						{ "damage", Value(damage) },
-						{ "usesHitData", Value(e.usesHitData) },
-					});
+				try {
+					const FormID aggressor = Id(e.cause);
+					const FormID victim = Id(e.target);
+					const float damage = e.usesHitData ? e.hitData.totalDamage : 0.0f;
+					std::uint32_t aux = 0;
+					if (HasRuntime() && GetRuntime().Events().HasSubscribers(EventType::Hit)) {
+						aux = GetRuntime().Aux().Put({
+							{ "projectile", Value(FormRef{ e.projectileFormID }) },
+							{ "damage", Value(damage) },
+							{ "usesHitData", Value(e.usesHitData) },
+						});
+					}
+					Publish(EventType::Hit, aggressor, victim, e.sourceFormID, damage, 1, aux);
+					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("HitSink", ex.what());
+				} catch (...) {
+					SinkFailed("HitSink", "unknown exception");
 				}
-				Publish(EventType::Hit, aggressor, victim, e.sourceFormID, damage, 1, aux);
 				return Control::kContinue;
 			}
 		};
@@ -71,9 +87,16 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::TESDeathEvent& e, RE::BSTEventSource<RE::TESDeathEvent>*) override
 			{
-				// Fires twice (dying, then dead); publish once, when fully dead.
-				if (e.dead) {
-					Publish(EventType::Death, Id(e.actorKiller), Id(e.actorDying));
+				try {
+					// Fires twice (dying, then dead); publish once, when fully dead.
+					if (e.dead) {
+						Publish(EventType::Death, Id(e.actorKiller), Id(e.actorDying));
+					}
+					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("DeathSink", ex.what());
+				} catch (...) {
+					SinkFailed("DeathSink", "unknown exception");
 				}
 				return Control::kContinue;
 			}
@@ -85,12 +108,19 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::TESContainerChangedEvent& e, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
 			{
-				const auto count = static_cast<std::int32_t>(e.itemCount);
-				if (e.newContainerFormID) {
-					Publish(EventType::ItemAdded, e.oldContainerFormID, e.newContainerFormID, e.baseObjectFormID, 0.0f, count);
-				}
-				if (e.oldContainerFormID) {
-					Publish(EventType::ItemRemoved, e.oldContainerFormID, e.newContainerFormID, e.baseObjectFormID, 0.0f, count);
+				try {
+					const auto count = static_cast<std::int32_t>(e.itemCount);
+					if (e.newContainerFormID) {
+						Publish(EventType::ItemAdded, e.oldContainerFormID, e.newContainerFormID, e.baseObjectFormID, 0.0f, count);
+					}
+					if (e.oldContainerFormID) {
+						Publish(EventType::ItemRemoved, e.oldContainerFormID, e.newContainerFormID, e.baseObjectFormID, 0.0f, count);
+					}
+					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("ContainerSink", ex.what());
+				} catch (...) {
+					SinkFailed("ContainerSink", "unknown exception");
 				}
 				return Control::kContinue;
 			}
@@ -109,7 +139,14 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::TESEquipEvent& e, RE::BSTEventSource<RE::TESEquipEvent>*) override
 			{
-				Publish(e.equipped ? EventType::Equip : EventType::Unequip, Id(e.actor), 0, e.baseObject, 0.0f, 1);
+				try {
+					Publish(e.equipped ? EventType::Equip : EventType::Unequip, Id(e.actor), 0, e.baseObject, 0.0f, 1);
+					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("EquipSink", ex.what());
+				} catch (...) {
+					SinkFailed("EquipSink", "unknown exception");
+				}
 				return Control::kContinue;
 			}
 		};
@@ -120,11 +157,18 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::TESObjectLoadedEvent& e, RE::BSTEventSource<RE::TESObjectLoadedEvent>*) override
 			{
-				auto* ref = LookupForm<RE::TESObjectREFR>(e.formID);
-				if (!IsActorRef(ref)) {
+				try {
+					auto* ref = LookupForm<RE::TESObjectREFR>(e.formID);
+					if (!IsActorRef(ref)) {
+						return Control::kContinue;
+					}
+					Publish(e.loaded ? EventType::ActorLoaded : EventType::ActorUnloaded, e.formID, 0, IdOf(ref->parentCell));
 					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("ObjectLoadedSink", ex.what());
+				} catch (...) {
+					SinkFailed("ObjectLoadedSink", "unknown exception");
 				}
-				Publish(e.loaded ? EventType::ActorLoaded : EventType::ActorUnloaded, e.formID, 0, IdOf(ref->parentCell));
 				return Control::kContinue;
 			}
 		};
@@ -133,10 +177,17 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::TESInitScriptEvent& e, RE::BSTEventSource<RE::TESInitScriptEvent>*) override
 			{
-				// A reference's scripts initialize once, when it is created: our "ActorCreated".
-				auto* ref = e.hObjectInitialized;
-				if (IsActorRef(ref)) {
-					Publish(EventType::ActorCreated, ref->GetFormID(), 0, IdOf(ref->GetObjectReference()));
+				try {
+					// A reference's scripts initialize once, when it is created: our "ActorCreated".
+					auto* ref = e.hObjectInitialized;
+					if (IsActorRef(ref)) {
+						Publish(EventType::ActorCreated, ref->GetFormID(), 0, IdOf(ref->GetObjectReference()));
+					}
+					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("InitScriptSink", ex.what());
+				} catch (...) {
+					SinkFailed("InitScriptSink", "unknown exception");
 				}
 				return Control::kContinue;
 			}
@@ -148,11 +199,18 @@ namespace rff::f4se
 		{
 			Control ProcessEvent(const RE::BGSActorCellEvent& e, RE::BSTEventSource<RE::BGSActorCellEvent>*) override
 			{
-				// kEnter = 0 and kLeave = 1 are values, not bit masks: test for kLeave.
-				auto* player = RE::PlayerCharacter::GetSingleton();
-				const FormID playerID = player ? player->GetFormID() : 0x14;
-				const bool leaving = e.flags.all(RE::BGSActorCellEvent::CellFlag::kLeave);
-				Publish(leaving ? EventType::CellLeave : EventType::CellEnter, playerID, e.cellID);
+				try {
+					// kEnter = 0 and kLeave = 1 are values, not bit masks: test for kLeave.
+					auto* player = RE::PlayerCharacter::GetSingleton();
+					const FormID playerID = player ? player->GetFormID() : 0x14;
+					const bool leaving = e.flags.all(RE::BGSActorCellEvent::CellFlag::kLeave);
+					Publish(leaving ? EventType::CellLeave : EventType::CellEnter, playerID, e.cellID);
+					return Control::kContinue;
+				} catch (const std::exception& ex) {
+					SinkFailed("PlayerCellSink", ex.what());
+				} catch (...) {
+					SinkFailed("PlayerCellSink", "unknown exception");
+				}
 				return Control::kContinue;
 			}
 		};

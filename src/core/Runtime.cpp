@@ -173,22 +173,105 @@ namespace rff
 		}
 	}
 
+	namespace
+	{
+		// [Debug] bEnablePapyrusDelivery = false: deliveries are drained but never
+		// reach the VM. Skipped (not Failed), so no registration is quarantined.
+		struct NullSink final : IPapyrusSink
+		{
+			DeliveryResult Deliver(const Delivery&) override { return DeliveryResult::Skipped; }
+		};
+	}
+
 	void Runtime::Pump()
 	{
 		RunMainThreadJobs();
-		if (_services.papyrus) {
+		if (!_config.debug.enablePapyrusDelivery) {
+			static NullSink null;
+			_bus->Pump(null);
+		} else if (_services.papyrus) {
 			_bus->Pump(*_services.papyrus);
 		}
 	}
 
 	// ============================================================= observers
 
+	std::array<bool, kEventTypeCount> Runtime::ParseTraceList(std::string_view list, std::vector<std::string>* unknown)
+	{
+		std::array<bool, kEventTypeCount> out{};
+		for (auto part : Split(list, ',')) {
+			part = Trim(part);
+			if (part.empty()) {
+				continue;
+			}
+			if (IEquals(part, "All")) {
+				out.fill(true);
+			} else if (const auto t = ParseEventType(part)) {
+				out[static_cast<std::size_t>(*t)] = true;
+			} else if (unknown) {
+				unknown->emplace_back(part);
+			}
+		}
+		return out;
+	}
+
+	Runtime::LastEventInfo Runtime::LastEvent() const
+	{
+		LastEventInfo info;
+		const auto t = _lastEventType.load(std::memory_order_relaxed);
+		if (t == 0) {
+			return info;
+		}
+		const auto type = static_cast<EventType>(t - 1);
+		info.name = type == EventType::Custom ? _bus->CustomName(_lastEventCustom.load(std::memory_order_relaxed))
+		                                      : std::string(EventTypeName(type));
+		info.when = TimePoint(Duration(_lastEventTicks.load(std::memory_order_relaxed)));
+		return info;
+	}
+
+	void Runtime::TraceEvent(const Event& e)
+	{
+		// Dispatcher thread only.
+		if (!_trace[static_cast<std::size_t>(e.type)]) {
+			return;
+		}
+		if (!_traceBucket.TryConsume(Clock::now())) {
+			++_traceSuppressed;
+			return;
+		}
+		std::string suppressed;
+		if (_traceSuppressed) {
+			suppressed = std::format(" (+{} not shown, iTraceMaxPerSecond)", _traceSuppressed);
+			_traceSuppressed = 0;
+		}
+		const auto name = e.type == EventType::Custom ? _bus->CustomName(e.custom) : std::string(EventTypeName(e.type));
+		log::info("Trace: {} source={:#010x} target={:#010x} object={:#010x} value={} count={}{}", name, e.source, e.target, e.object,
+			e.value, e.count, suppressed);
+	}
+
 	void Runtime::InstallObservers()
 	{
 		_bus->AddObserver([this](const Event& e) {
 			_actorCache.Observe(e);
 			_inventory.Observe(e);
+			_lastEventCustom.store(e.custom, std::memory_order_relaxed);
+			_lastEventTicks.store((e.timestamp == TimePoint{} ? Clock::now() : e.timestamp).time_since_epoch().count(), std::memory_order_relaxed);
+			_lastEventType.store(static_cast<std::uint32_t>(e.type) + 1, std::memory_order_relaxed);
 		});
+		if (!_config.debug.traceEvents.empty()) {
+			std::vector<std::string> unknown;
+			_trace = ParseTraceList(_config.debug.traceEvents, &unknown);
+			for (const auto& u : unknown) {
+				log::warn("Config: [Debug] sTraceEvents: unknown event type '{}'", u);
+			}
+			_tracing = std::any_of(_trace.begin(), _trace.end(), [](bool b) { return b; });
+			if (_tracing) {
+				const auto rate = static_cast<float>(_config.debug.traceMaxPerSecond);
+				_traceBucket.Configure(rate, rate);
+				_bus->AddObserver([this](const Event& e) { TraceEvent(e); });
+				log::info("Trace: logging events '{}' (max {}/s)", _config.debug.traceEvents, _config.debug.traceMaxPerSecond);
+			}
+		}
 		if (_config.rules.enableEventTriggers) {
 			_bus->AddObserver([this](const Event& e) { OnEventForTriggers(e); });
 		}

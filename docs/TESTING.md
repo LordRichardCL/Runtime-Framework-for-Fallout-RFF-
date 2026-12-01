@@ -19,12 +19,12 @@ Install it like any F4SE plugin (mod manager, or copy `Data/` over). You also ne
 With the shipped INI, just load a save (or start a new game). Within about 5 seconds you should see:
 
 1. **A HUD notification:** `Runtime Framework 0.5.0 active (1.10.163)` (or `Next-Gen`).
-2. **A status label in the top-right corner of the HUD,** for example `RFF 0.5.0 | OK | Normal | 12 ev/s | test 16/16`:
+2. **A status label in the top-right corner of the HUD,** for example `RFF 0.5.0 | OK | Normal | 12 ev/s | last Hit | test 16/16`:
    - **green** means healthy;
    - **amber** means busy, still starting, or a failed self-test check (`CHECK LOG`);
    - **red** means overloaded.
 
-   The `ev/s` number moves as things happen around you (combat, looting), which shows the event pipeline is live.
+   `ev/s` and `last …` change as things happen around you (combat, looting, walking into a new cell), which shows the event pipeline is live.
 3. **A HUD message from the self-test,** which runs automatically: `RFF self-test: N/N passed`.
 
 The self-test checks:
@@ -49,6 +49,18 @@ The self-test checks:
 **If nothing at all appears**, F4SE didn't load the DLL. Check `F4SE/f4se.log`, and confirm the F4SE and Address Library versions match your game.
 
 **If the notification appears but there's no corner label**, the font didn't resolve. In the INI's `[Indicator]` section, try `sFont = $MAIN_Font`, or `bEmbedFonts = false`. You can also move the label (`sPosition`, `iMarginX`/`iMarginY`) if another HUD mod sits there.
+
+**To watch events in the log live**, set `[Debug] sTraceEvents = Hit,Death,ItemAdded`. Each event becomes a `Trace:` line with its forms and values, capped at 20 per second.
+
+**If something misbehaves** (stutter, a crash, odd behaviour), use the `[Debug]` kill switches in the INI to find which part is involved:
+
+- `bEnableEventSinks` turns off the engine event hooks;
+- `bEnablePollers` turns off combat, weather and location sampling, and watches;
+- `bEnablePapyrusDelivery` stops script callbacks; events still reach caches and rules.
+
+Turn them off one at a time, then tell me which one made the difference.
+
+**If the log says `Address Library for F4SE Plugins not found`**, install the Address Library version matching your game. RFF disables itself for that session instead of closing the game.
 
 Once everything passes, set `bSelfTestOnLoad = false`. Set `[Indicator] bEnabled = false` too if you don't want the label.
 

@@ -55,6 +55,11 @@ namespace rff
 		if (_cfg.showEventRate) {
 			s.text += std::format(" | {} ev/s", static_cast<int>(std::lround(_rate)));
 		}
+		if (_cfg.showLastEvent) {
+			if (const auto last = rt.LastEvent(); !last.name.empty()) {
+				s.text += std::format(" | last {}", last.name);
+			}
+		}
 		if (_cfg.showSelfTest && test.total > 0) {
 			s.text += std::format(" | test {}/{}", test.passed, test.total);
 		}

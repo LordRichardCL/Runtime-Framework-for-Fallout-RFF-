@@ -102,9 +102,17 @@ namespace rff::f4se
 			}
 			once = true;
 			RegisterGameActions(g_runtime->Actions());
-			RegisterEventSinks();
+			if (g_runtime->GetConfig().debug.enableEventSinks) {
+				RegisterEventSinks();
+			} else {
+				log::warn("Debug: engine event sinks DISABLED by [Debug] bEnableEventSinks");
+			}
 			g_runtime->Start();
-			StartPollers();
+			if (g_runtime->GetConfig().debug.enablePollers) {
+				StartPollers();
+			} else {
+				log::warn("Debug: pollers (combat state, weather, location, watches) DISABLED by [Debug] bEnablePollers");
+			}
 			g_runtime->OnDataLoaded();
 			StartIndicator();
 
@@ -173,8 +181,29 @@ namespace rff::f4se
 		F4SE::Init(f4se);
 		InitLogging();
 
+		// Environment summary: the first thing to read in any bug report.
+		const auto game = f4se->RuntimeVersion();
+		log::info("Runtime Framework {} | Fallout 4 {} ({}) | F4SE {}", kVersionString, game.string("."sv),
+			REL::Module::IsNG() ? "Next-Gen" : "OG", f4se->F4SEVersion().string("."sv));
+
+		// Every engine address comes from the Address Library. Without the database
+		// for this exact game version, the library would show an error and close the
+		// game; instead, disable RFF cleanly and keep the game running.
+		const auto addressLib = std::format("Data/F4SE/Plugins/version-{}.bin", game.string("-"sv));
+		if (!std::filesystem::exists(addressLib)) {
+			log::error("Address Library for F4SE Plugins not found: '{}'. Install the version matching Fallout 4 {}. "
+					   "Runtime Framework is DISABLED for this session; the game is unaffected.",
+				addressLib, game.string("."sv));
+			log::Flush();
+			return false;
+		}
+		log::info("Address Library: {}", addressLib);
+
 		auto config = Config::Load((PluginDir() / "RuntimeFramework.ini").string());
 		config.rules.directory = (PluginDir() / "RuntimeFramework" / "Rules").string();
+		log::info("Settings: indicator={} selfTestOnLoad={} eventSinks={} pollers={} papyrusDelivery={} trace='{}' ruleTriggers={}",
+			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
+			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
 		g_runtime = std::make_unique<Runtime>(std::move(config));
 
 		PlatformServices services;

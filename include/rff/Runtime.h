@@ -124,6 +124,16 @@ namespace rff
 			std::uint32_t total{ 0 };  // 0 = never run
 		};
 		void RecordSelfTest(std::uint32_t passed, std::uint32_t total) noexcept { _selfTest.store((std::uint64_t(passed) << 32) | total); }
+		// Most recent event seen by the bus (any type), for the status indicator.
+		struct LastEventInfo
+		{
+			std::string name;  // empty if none yet
+			TimePoint when{};
+		};
+		[[nodiscard]] LastEventInfo LastEvent() const;
+		// Event types selected by [Debug] sTraceEvents (empty = tracing off).
+		[[nodiscard]] static std::array<bool, kEventTypeCount> ParseTraceList(std::string_view list, std::vector<std::string>* unknown = nullptr);
+
 		[[nodiscard]] SelfTestResult LastSelfTest() const noexcept
 		{
 			const auto v = _selfTest.load();
@@ -183,6 +193,14 @@ namespace rff
 		std::atomic<std::uint64_t> _triggerRuns{ 0 };
 
 		std::atomic<std::uint64_t> _selfTest{ 0 };
+		std::atomic<std::uint32_t> _lastEventType{ 0 };    // EventType + 1; 0 = none
+		std::atomic<std::uint32_t> _lastEventCustom{ 0 };
+		std::atomic<std::int64_t> _lastEventTicks{ 0 };
+		void TraceEvent(const Event& e);
+		std::array<bool, kEventTypeCount> _trace{};
+		bool _tracing{ false };
+		TokenBucket _traceBucket;                         // dispatcher thread only
+		std::uint64_t _traceSuppressed{ 0 };
 		TaskId _maintenanceTask{ 0 };
 		std::atomic<bool> _ready{ false };
 		bool _started{ false };

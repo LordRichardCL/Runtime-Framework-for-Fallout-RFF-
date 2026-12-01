@@ -171,6 +171,14 @@ namespace rff
 		ind.showEventRate = ini.GetBool("Indicator", "bShowEventRate", ind.showEventRate);
 		ind.showSelfTest = ini.GetBool("Indicator", "bShowSelfTest", ind.showSelfTest);
 		ind.notifyOnLoad = ini.GetBool("Indicator", "bNotifyOnLoad", ind.notifyOnLoad);
+		ind.showLastEvent = ini.GetBool("Indicator", "bShowLastEvent", ind.showLastEvent);
+
+		auto& d = c.debug;
+		d.enableEventSinks = ini.GetBool("Debug", "bEnableEventSinks", d.enableEventSinks);
+		d.enablePollers = ini.GetBool("Debug", "bEnablePollers", d.enablePollers);
+		d.enablePapyrusDelivery = ini.GetBool("Debug", "bEnablePapyrusDelivery", d.enablePapyrusDelivery);
+		d.traceEvents = std::string(Trim(ini.GetString("Debug", "sTraceEvents", d.traceEvents)));
+		d.traceMaxPerSecond = Clamped<std::uint32_t>(ini.GetInt("Debug", "iTraceMaxPerSecond", d.traceMaxPerSecond), 1, 10000);
 
 		auto& r = c.rules;
 		r.directory = ini.GetString("Rules", "sDirectory", r.directory);
