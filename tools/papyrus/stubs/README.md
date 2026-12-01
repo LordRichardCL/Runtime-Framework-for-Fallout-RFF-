@@ -8,3 +8,7 @@ what run in game.
 
 If you have the Creation Kit, you can compile against the real `Scripts/Source/Base`
 instead (or use the CK compiler); the output is equivalent.
+
+`../Fallout4.flg` defines the user flags in Caprica's syntax, with the same bit
+indices as the Creation Kit's `Institute_Papyrus_Flags.flg`. Caprica's flag files
+do not support comments, so the notes live here.

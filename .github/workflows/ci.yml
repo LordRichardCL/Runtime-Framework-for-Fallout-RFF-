@@ -98,13 +98,17 @@ jobs:
         shell: pwsh
         run: |
           $out = "build-f4se/dist/Data/Scripts"
+          $example = "build-f4se/dist/Optional/Example/Data/Scripts"
+          New-Item -ItemType Directory -Force $out, $example | Out-Null
           & $env:CAPRICA -g fallout4 -f tools/papyrus/Fallout4.flg -i "tools/papyrus/stubs;papyrus/Source/User" `
             -R -o $out papyrus/Source/User
           if ($LASTEXITCODE -ne 0) { throw "Caprica failed on the RFF API scripts" }
           & $env:CAPRICA -g fallout4 -f tools/papyrus/Fallout4.flg -i "tools/papyrus/stubs;papyrus/Source/User" `
-            -o "build-f4se/dist/Optional/Example/Data/Scripts" papyrus/Examples
+            -o $example papyrus/Examples
           if ($LASTEXITCODE -ne 0) { throw "Caprica failed on the example script" }
-          Get-ChildItem -Recurse build-f4se/dist -Filter *.pex | ForEach-Object { $_.FullName }
+          $pex = Get-ChildItem -Recurse build-f4se/dist -Filter *.pex
+          $pex | ForEach-Object { $_.FullName }
+          if ($pex.Count -lt 7) { throw "expected 7 .pex files (6 API + example), got $($pex.Count)" }
       - name: Upload mod package
         uses: actions/upload-artifact@v4
         with:
