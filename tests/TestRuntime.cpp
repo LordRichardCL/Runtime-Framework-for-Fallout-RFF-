@@ -1,0 +1,260 @@
+#include "Fakes.h"
+#include "Test.h"
+
+#include <atomic>
+#include <thread>
+
+#include "rff/CApi.h"
+#include "rff/Runtime.h"
+
+using namespace rff;
+using namespace rfftest;
+using namespace std::chrono_literals;
+
+namespace
+{
+	struct Harness
+	{
+		Harness(Config c = MakeConfig()) :
+			runtime(std::move(c))
+		{
+			PlatformServices s;
+			s.papyrus = &sink;
+			s.scheduler = &sched;
+			s.forms = &forms;
+			s.world = &world;
+			runtime.Initialize(s);
+			runtime.Start();
+		}
+		~Harness() { runtime.Shutdown(); }
+
+		static Config MakeConfig()
+		{
+			Config c;
+			c.eventBus.dispatchIntervalMs = 1;
+			c.tasks.workerThreads = 2;
+			c.rules.autoLoad = false;
+			return c;
+		}
+
+		template <class P>
+		bool Until(P p) { return sched.RunUntil(p, 3000); }
+
+		FakeSink sink;
+		FakeScheduler sched;
+		FakeForms forms;
+		FakeWorld world;
+		Runtime runtime;
+	};
+}
+
+TEST_CASE("Runtime: end-to-end event delivery through threads and main-thread pump")
+{
+	Harness h;
+	h.runtime.Events().Subscribe({ 7, 1 }, EventType::Hit);
+	Event e;
+	e.type = EventType::Hit;
+	e.source = 0x14;
+	e.target = 0xBAD;
+	e.value = 42.0f;
+	h.runtime.Events().Publish(e);
+	CHECK(h.Until([&] { return h.sink.Count(DeliveryKind::Event) == 1; }));
+	CHECK(h.sink.Snapshot()[0].event.value == 42.0f);
+	// Cache observed it too.
+	CHECK(h.runtime.ActorCache().Get(0xBAD).value().lastAttacker == 0x14);
+	CHECK(h.runtime.Backpressure().SmoothedLatencyMs() >= 0.0f);
+}
+
+TEST_CASE("Runtime: one-shot and periodic timers, replace and cancel")
+{
+	Harness h;
+	const Receiver r{ 9, 1 };
+	CHECK(h.runtime.StartTimer(r, 0.02f, 1, false));
+	CHECK(h.runtime.StartTimer(r, 0.01f, 2, true));
+	CHECK(!h.runtime.StartTimer(r, -1.0f, 3, false));
+	CHECK(h.Until([&] {
+		std::size_t periodic = 0, oneShot = 0;
+		for (const auto& d : h.sink.Snapshot()) {
+			if (d.kind == DeliveryKind::Timer) {
+				(d.id == 2 ? periodic : oneShot)++;
+			}
+		}
+		return periodic >= 3 && oneShot == 1;
+	}));
+	CHECK(h.runtime.CancelTimer(r, 2));
+	CHECK(!h.runtime.CancelTimer(r, 1));  // one-shot already fired and cleaned up
+	std::this_thread::sleep_for(30ms);
+	h.sched.RunFrame();
+	const auto before = h.sink.Count(DeliveryKind::Timer);
+	std::this_thread::sleep_for(50ms);
+	h.sched.RunFrame();
+	CHECK_EQ(h.sink.Count(DeliveryKind::Timer), before);
+}
+
+TEST_CASE("Runtime: async actor scan snapshots on main thread and filters on workers")
+{
+	Harness h;
+	h.world.actors = {
+		MakeActor(0xA1, 500, 5, true, { 0x100 }),
+		MakeActor(0xA2, 100, 8, true, { 0x100, 0x200 }),
+		MakeActor(0xA3, 5000, 9, true, { 0x100 }),
+		MakeActor(0xA4, 50, 3, false, { 0x100 }),
+	};
+	h.world.actors[0].dead = true;
+	ScanOptions o;
+	o.maxDistance = 2000;
+	o.requiredKeyword = 0x100;
+	o.onlyHostile = true;
+	o.includeDead = true;
+	const Receiver r{ 5, 1 };
+	const auto id = h.runtime.ScanActorsAsync(r, o);
+	CHECK(id > 0);
+	CHECK(h.Until([&] { return h.sink.Count(DeliveryKind::TaskComplete) == 1; }));
+	const auto d = h.sink.Snapshot().back();
+	CHECK_EQ(d.id, id);
+	const auto res = h.runtime.Results().Get(d.result).value();
+	CHECK_EQ(res.size(), 2u);
+	CHECK(res[0].AsForm() == 0xA2u);  // nearest first
+	CHECK(res[1].AsForm() == 0xA1u);
+	CHECK_EQ(h.world.captures, 1);
+}
+
+TEST_CASE("Runtime: async keyword filter uses and warms the keyword cache")
+{
+	Harness h;
+	h.world.keywords = { { 1, { 0x50 } }, { 2, { 0x60 } }, { 3, { 0x50, 0x60 } } };
+	const Receiver r{ 5, 1 };
+	h.runtime.FilterByKeywordAsync(r, { 1, 2, 3 }, 0x50, true);
+	CHECK(h.Until([&] { return h.sink.Count(DeliveryKind::TaskComplete) == 1; }));
+	auto res = h.runtime.Results().Get(h.sink.Snapshot().back().result).value();
+	CHECK_EQ(res.size(), 2u);
+	h.runtime.FilterByKeywordAsync(r, { 1, 2, 3 }, 0x50, false);
+	CHECK(h.Until([&] { return h.sink.Count(DeliveryKind::TaskComplete) == 2; }));
+	res = h.runtime.Results().Get(h.sink.Snapshot().back().result).value();
+	CHECK_EQ(res.size(), 1u);
+	CHECK_EQ(h.world.keywordLoads, 3);  // second pass fully cached
+}
+
+TEST_CASE("Runtime: event-triggered rules gather facts and run actions on main thread")
+{
+	Harness h;
+	h.world.actors = { MakeActor(0xD1, 10, 15, true, { 0x777 }) };
+	std::atomic<int> granted{ 0 };
+	std::atomic<FormID> grantedTo{ 0 };
+	const auto mainThread = std::this_thread::get_id();
+	std::atomic<bool> ranOnMain{ false };
+	h.runtime.Actions().Register("Grant", [&](const RuleActionContext& c) {
+		ranOnMain = std::this_thread::get_id() == mainThread;
+		grantedTo = c.subject;
+		granted.fetch_add(c.action.Param("n", c.facts).AsInt());
+		return true;
+	});
+	const auto rep = h.runtime.LoadRulesJson(R"([{
+		"id": "death.bonus", "trigger": "Death",
+		"when": [ { "fact": "subject.level", "op": ">=", "value": 10 },
+		          { "fact": "subject.keywords", "op": "contains", "value": "Fallout4.esm|0x000777" },
+		          { "fact": "player.level", "op": ">", "value": 1 } ],
+		"then": [ { "action": "Grant", "n": 2 }, { "action": "AddData", "namespace": "Stats", "map": "Kills", "key": "elite" } ]
+	}])", "test");
+	CHECK_EQ(rep.added, 1u);
+	Event e;
+	e.type = EventType::Death;
+	e.source = 0x14;
+	e.target = 0xD1;
+	h.runtime.Events().Publish(e);
+	CHECK(h.Until([&] { return granted.load() == 2; }));
+	CHECK(ranOnMain.load());
+	CHECK(grantedTo.load() == 0xD1u);
+	CHECK(h.runtime.Data().MapGet("Stats", "Kills", "elite") == Value(1));
+}
+
+TEST_CASE("Runtime: rule Callback action and synchronous evaluation")
+{
+	Harness h;
+	h.runtime.LoadRulesJson(R"([{ "id": "cb", "domain": "quests", "then": [ { "action": "Callback", "tag": "hello", "count": 4 } ] }])", "t");
+	const Receiver r{ 77, 1 };
+	h.runtime.RegisterRuleCallback(r, "Quests");
+	CHECK_EQ(h.runtime.EvaluateRulesNow("quests", 0x14, 0, true), 1);
+	CHECK(h.Until([&] { return h.sink.Count(DeliveryKind::Rule) == 1; }));
+	const auto d = h.sink.Snapshot().back();
+	CHECK(d.tag == "hello" && d.event.count == 4 && d.event.source == 0x14u);
+}
+
+TEST_CASE("Runtime: save, revert and load restore per-save state")
+{
+	Harness h;
+	h.runtime.Events().Subscribe({ 0x10, 1 }, EventType::Hit);
+	h.runtime.Data().MapSet("Mod", "M", "k", Value(5));
+	h.runtime.RegisterRuleCallback({ 0x20, 1 }, "loot");
+	const auto subs = h.runtime.SaveRecord(kRecordSubscriptions);
+	const auto data = h.runtime.SaveRecord(kRecordData);
+	const auto cbs = h.runtime.SaveRecord(kRecordRuleCallbacks);
+
+	h.runtime.OnRevert();
+	CHECK_EQ(h.runtime.Events().SubscriptionCount(), 0u);
+	CHECK_EQ(h.runtime.Data().ContainerCount(), 0u);
+
+	auto same = [](FormID id) -> std::optional<FormID> { return id; };
+	auto sameH = [](VMHandle v) -> std::optional<VMHandle> { return v; };
+	CHECK(h.runtime.LoadRecord(kRecordSubscriptions, kRecordVersion, subs, same, sameH));
+	CHECK(h.runtime.LoadRecord(kRecordData, kRecordVersion, data, same, sameH));
+	CHECK(h.runtime.LoadRecord(kRecordRuleCallbacks, kRecordVersion, cbs, same, sameH));
+	CHECK(!h.runtime.LoadRecord(kRecordData, 99, data, same, sameH));
+	CHECK_EQ(h.runtime.Events().SubscriptionCount(), 1u);
+	CHECK(h.runtime.Data().MapGet("Mod", "M", "k") == Value(5));
+
+	// Game-loaded announcement reaches custom-event subscribers.
+	EventFilter f;
+	f.customName = "RFF_GameLoaded";
+	h.runtime.Events().Subscribe({ 0x30, 1 }, EventType::Custom, f);
+	h.runtime.OnPostLoadGame();
+	CHECK(h.Until([&] { return h.sink.Count(DeliveryKind::Event) == 1; }));
+	CHECK(h.runtime.DiagnosticsReport().find("subscriptions: 2") != std::string::npos);
+}
+
+TEST_CASE("C API: events, observers, tasks, rules, data")
+{
+	Harness h;
+	SetApiRuntime(&h.runtime);
+	const RFF_API_V1* api = GetApi();
+	CHECK_EQ(api->apiVersion, static_cast<uint32_t>(RFF_API_VERSION));
+	CHECK(api->size == sizeof(RFF_API_V1));
+
+	static std::atomic<int> seen{ 0 };
+	const auto obs = api->AddObserver([](const RFF_Event* e, void*) {
+		if (e->type == RFF_EVENT_CUSTOM && e->custom && std::string(e->custom) == "MX_Merge") {
+			seen.fetch_add(e->count);
+		}
+	}, nullptr);
+	CHECK(obs != 0);
+	CHECK(api->PublishCustomEvent("MX_Merge", 0, 0, 0, 0, 3));
+	CHECK(!api->PublishEvent(999, 0, 0, 0, 0, 0));
+
+	static std::atomic<int> taskRuns{ 0 };
+	api->SubmitTask([](RFF_TaskId, void*) { taskRuns.fetch_add(1); }, nullptr, 1);
+
+	static std::atomic<int> actionRuns{ 0 };
+	api->RegisterAction("MxAction", [](const RFF_ActionCall* call, void*) -> int {
+		char buf[32];
+		const auto len = GetApi()->ActionParamString(call->opaque, "label", buf, sizeof buf);
+		if (len == 5 && std::string(buf) == "hello" && GetApi()->ActionParamInt(call->opaque, "n", 0) == 7) {
+			actionRuns.fetch_add(1);
+		}
+		return 1;
+	}, nullptr);
+	CHECK_EQ(api->LoadRulesJson(R"([{ "id": "mx", "domain": "mx", "then": [ { "action": "MxAction", "label": "hello", "n": 7 } ] }])", "mx", nullptr), 1);
+	CHECK_EQ(api->LoadRulesJson("{ broken", "mx2", nullptr), -1);
+	h.runtime.EvaluateRulesNow("mx", 0, 0, true);
+
+	api->MapSetInt("MX", "Cfg", "x", 11);
+	CHECK_EQ(api->MapGetInt("MX", "Cfg", "x", 0), 11);
+	CHECK(api->SetAddForm("MX", "S", 0x14));
+	CHECK(api->SetHasForm("MX", "S", 0x14));
+	CHECK_EQ(api->IsActorInCombat(0x999), -1);
+
+	CHECK(h.Until([&] { return seen.load() == 3 && taskRuns.load() == 1; }));
+	CHECK_EQ(actionRuns.load(), 1);
+	api->RemoveObserver(obs);
+	SetApiRuntime(nullptr);
+	CHECK(!api->PublishCustomEvent("x", 0, 0, 0, 0, 0));
+}

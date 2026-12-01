@@ -1,0 +1,167 @@
+#include "rff/Config.h"
+
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+#include "rff/Types.h"
+
+namespace rff
+{
+	IniDocument IniDocument::Parse(std::string_view text)
+	{
+		IniDocument doc;
+		std::string section;
+		for (auto rawLine : Split(text, '\n')) {
+			auto line = Trim(rawLine);
+			if (line.empty() || line.front() == ';' || line.front() == '#') {
+				continue;
+			}
+			if (line.front() == '[') {
+				const auto end = line.find(']');
+				section = ToLower(Trim(line.substr(1, end == std::string_view::npos ? std::string_view::npos : end - 1)));
+				continue;
+			}
+			const auto eq = line.find('=');
+			if (eq == std::string_view::npos) {
+				continue;
+			}
+			auto key = ToLower(Trim(line.substr(0, eq)));
+			auto value = Trim(line.substr(eq + 1));
+			// Strip trailing inline comments ("value ; comment").
+			if (const auto c = value.find(" ;"); c != std::string_view::npos) {
+				value = Trim(value.substr(0, c));
+			}
+			if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
+				value = value.substr(1, value.size() - 2);
+			}
+			doc._sections[section][std::move(key)] = std::string(value);
+		}
+		return doc;
+	}
+
+	IniDocument IniDocument::LoadFile(const std::string& path, bool* found)
+	{
+		std::ifstream f(path, std::ios::binary);
+		if (found) {
+			*found = f.is_open();
+		}
+		if (!f) {
+			return {};
+		}
+		std::stringstream ss;
+		ss << f.rdbuf();
+		return Parse(ss.str());
+	}
+
+	const std::string* IniDocument::Find(std::string_view section, std::string_view key) const
+	{
+		const auto s = _sections.find(ToLower(section));
+		if (s == _sections.end()) {
+			return nullptr;
+		}
+		const auto k = s->second.find(ToLower(key));
+		return k == s->second.end() ? nullptr : &k->second;
+	}
+
+	std::string IniDocument::GetString(std::string_view section, std::string_view key, std::string def) const
+	{
+		const auto* v = Find(section, key);
+		return v ? *v : std::move(def);
+	}
+
+	std::int64_t IniDocument::GetInt(std::string_view section, std::string_view key, std::int64_t def) const
+	{
+		const auto* v = Find(section, key);
+		if (!v) {
+			return def;
+		}
+		if (auto p = ParseInt(*v)) {
+			return *p;
+		}
+		log::warn("Config: [{}] {} = '{}' is not an integer, using {}", section, key, *v, def);
+		return def;
+	}
+
+	double IniDocument::GetFloat(std::string_view section, std::string_view key, double def) const
+	{
+		const auto* v = Find(section, key);
+		if (!v) {
+			return def;
+		}
+		if (auto p = ParseFloat(*v)) {
+			return *p;
+		}
+		log::warn("Config: [{}] {} = '{}' is not a number, using {}", section, key, *v, def);
+		return def;
+	}
+
+	bool IniDocument::GetBool(std::string_view section, std::string_view key, bool def) const
+	{
+		const auto* v = Find(section, key);
+		if (!v) {
+			return def;
+		}
+		const auto s = ToLower(*v);
+		if (s == "1" || s == "true" || s == "yes" || s == "on") {
+			return true;
+		}
+		if (s == "0" || s == "false" || s == "no" || s == "off") {
+			return false;
+		}
+		return def;
+	}
+
+	namespace
+	{
+		template <class T>
+		T Clamped(std::int64_t v, std::int64_t lo, std::int64_t hi)
+		{
+			return static_cast<T>(std::clamp(v, lo, hi));
+		}
+	}
+
+	Config Config::FromIni(const IniDocument& ini)
+	{
+		Config c;
+		c.general.logLevel = log::ParseLevel(ini.GetString("General", "sLogLevel", "info"));
+		c.general.enableProfiling = ini.GetBool("General", "bEnableProfiling", c.general.enableProfiling);
+
+		auto& e = c.eventBus;
+		e.queueCapacity = Clamped<std::uint32_t>(ini.GetInt("EventBus", "iQueueCapacity", e.queueCapacity), 256, 1 << 20);
+		e.backlogCapacity = Clamped<std::uint32_t>(ini.GetInt("EventBus", "iBacklogCapacity", e.backlogCapacity), 256, 1 << 20);
+		e.maxDeliveriesPerPump = Clamped<std::uint32_t>(ini.GetInt("EventBus", "iMaxDeliveriesPerPump", e.maxDeliveriesPerPump), 8, 65536);
+		e.dispatchIntervalMs = Clamped<std::uint32_t>(ini.GetInt("EventBus", "iDispatchIntervalMs", e.dispatchIntervalMs), 1, 100);
+		e.auxSlots = Clamped<std::uint32_t>(ini.GetInt("EventBus", "iAuxSlots", e.auxSlots), 64, 65535);
+		e.coalesce = ini.GetBool("EventBus", "bCoalesce", e.coalesce);
+
+		auto& t = c.tasks;
+		t.workerThreads = Clamped<std::int32_t>(ini.GetInt("Tasks", "iWorkerThreads", t.workerThreads), 0, 32);
+		t.resultTtlSeconds = Clamped<std::uint32_t>(ini.GetInt("Tasks", "iResultTtlSeconds", t.resultTtlSeconds), 5, 3600);
+		t.maxResultSets = Clamped<std::uint32_t>(ini.GetInt("Tasks", "iMaxResultSets", t.maxResultSets), 64, 65535);
+
+		auto& s = c.safety;
+		s.subscriberRate = static_cast<float>(std::max(1.0, ini.GetFloat("Safety", "fSubscriberRate", s.subscriberRate)));
+		s.subscriberBurst = static_cast<float>(std::max<double>(s.subscriberRate, ini.GetFloat("Safety", "fSubscriberBurst", s.subscriberBurst)));
+		s.elevatedLatencyMs = Clamped<std::uint32_t>(ini.GetInt("Safety", "iElevatedLatencyMs", s.elevatedLatencyMs), 1, 10000);
+		s.criticalLatencyMs = Clamped<std::uint32_t>(ini.GetInt("Safety", "iCriticalLatencyMs", s.criticalLatencyMs), s.elevatedLatencyMs + 1, 60000);
+		s.quarantineAfterFailures = Clamped<std::uint32_t>(ini.GetInt("Safety", "iQuarantineAfterFailures", s.quarantineAfterFailures), 1, 100000);
+		s.slowHandlerMs = Clamped<std::uint32_t>(ini.GetInt("Safety", "iSlowHandlerMs", s.slowHandlerMs), 1, 60000);
+
+		auto& r = c.rules;
+		r.directory = ini.GetString("Rules", "sDirectory", r.directory);
+		r.autoLoad = ini.GetBool("Rules", "bAutoLoad", r.autoLoad);
+		r.enableEventTriggers = ini.GetBool("Rules", "bEnableEventTriggers", r.enableEventTriggers);
+		return c;
+	}
+
+	Config Config::Load(const std::string& path)
+	{
+		bool found = false;
+		auto ini = IniDocument::LoadFile(path, &found);
+		if (!found) {
+			log::info("Config: '{}' not found, using defaults", path);
+		}
+		return FromIni(ini);
+	}
+}

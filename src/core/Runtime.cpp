@@ -1,0 +1,654 @@
+#include "rff/Runtime.h"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+
+#include "rff/Log.h"
+#include "rff/Serialization.h"
+
+namespace rff
+{
+	namespace
+	{
+		constexpr float kTriggerRatePerType = 60.0f;  // rule trigger evaluations / second / event type
+		constexpr float kTriggerBurst = 120.0f;
+
+		std::uint64_t TimerKey(VMHandle h) { return h; }
+	}
+
+	Runtime::Runtime(Config config) :
+		_config(std::move(config))
+	{
+		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
+		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);
+		_bus = std::make_unique<EventBus>(_config, _profiler, *_backpressure);
+		_tasks = std::make_unique<TaskManager>(_config.tasks.workerThreads);
+		_results = std::make_unique<ResultStore>(_config.tasks.maxResultSets, std::chrono::seconds(_config.tasks.resultTtlSeconds));
+		for (auto& b : _triggerBuckets) {
+			b.Configure(kTriggerRatePerType, kTriggerBurst);
+		}
+	}
+
+	Runtime::~Runtime() { Shutdown(); }
+
+	// ============================================================== lifecycle
+
+	void Runtime::Initialize(const PlatformServices& services)
+	{
+		_services = services;
+		log::SetLevel(_config.general.logLevel);
+		log::info("Runtime Framework {} initializing (API v{})", kVersionString, kApiVersion);
+		if (!_services.papyrus || !_services.scheduler) {
+			log::error("Runtime: platform is missing the Papyrus sink or main-thread scheduler; events will not be delivered");
+		}
+		RegisterCoreActions();
+		InstallObservers();
+	}
+
+	void Runtime::Start()
+	{
+		if (_started) {
+			return;
+		}
+		_started = true;
+		_tasks->Start();
+		_bus->Start([this] {
+			if (_services.scheduler) {
+				_services.scheduler->Post([this] {
+					_bus->NotePumpStarted();
+					Pump();
+				});
+			}
+		});
+		_maintenanceTask = _tasks->SchedulePeriodic(std::chrono::seconds(10), [this](TaskContext&) {
+			if (const auto n = _results->Expire()) {
+				log::debug("Runtime: expired {} unreleased task results", n);
+			}
+			static int ticks = 0;
+			if (_config.general.enableProfiling && ++ticks % 6 == 0) {
+				LogDiagnostics();
+			}
+		}, TaskPriority::Low);
+		log::info("Runtime: started");
+	}
+
+	void Runtime::Shutdown()
+	{
+		if (!_started) {
+			return;
+		}
+		_started = false;
+		_ready = false;
+		_bus->Stop();
+		_tasks->Stop();
+		log::info("Runtime: shut down");
+		log::Flush();
+	}
+
+	void Runtime::OnDataLoaded()
+	{
+		if (_config.rules.autoLoad) {
+			const auto r = ReloadRuleFiles();
+			log::info("Runtime: rule files loaded: {}", r.Summary());
+		}
+		log::info("Runtime: {} rule actions available: {}", _actions.Names().size(), [&] {
+			std::string s;
+			for (const auto& n : _actions.Names()) {
+				s += (s.empty() ? "" : ", ") + n;
+			}
+			return s;
+		}());
+		_ready = true;
+	}
+
+	void Runtime::OnNewGame()
+	{
+		OnRevert();
+		log::info("Runtime: new game");
+	}
+
+	void Runtime::OnRevert()
+	{
+		// Per-save state only: rule files, caches of immutable base data survive.
+		_bus->ResetInFlight();
+		_bus->ClearSubscriptions();
+		{
+			std::lock_guard lock(_timerMutex);
+			for (auto& [h, timers] : _timers) {
+				for (auto& [id, task] : timers) {
+					_tasks->Cancel(task);
+				}
+			}
+			_timers.clear();
+		}
+		{
+			std::lock_guard lock(_ruleCbMutex);
+			_ruleCallbacks.clear();
+		}
+		_data.Reset();
+		_results->Clear();
+		_actorCache.Clear();
+		_inventory.Clear();
+		{
+			std::lock_guard lock(_mainMutex);
+			_mainJobs.clear();
+		}
+	}
+
+	void Runtime::OnPostLoadGame()
+	{
+		// Lets scripts re-arm timers (which are intentionally not saved) in one place.
+		PostCustomEvent("RFF_GameLoaded", 0, 0, 0, 0.0f, kVersionInt);
+		log::info("Runtime: game loaded ({} subscriptions, {} containers)", _bus->SubscriptionCount(), _data.ContainerCount());
+	}
+
+	// ============================================================ main thread
+
+	void Runtime::PostMain(std::function<void()> fn)
+	{
+		{
+			std::lock_guard lock(_mainMutex);
+			_mainJobs.push_back(std::move(fn));
+		}
+		if (_services.scheduler && !_mainWakePending.exchange(true)) {
+			_services.scheduler->Post([this] { Pump(); });
+		}
+	}
+
+	void Runtime::RunMainThreadJobs()
+	{
+		_mainWakePending.store(false);
+		std::vector<std::function<void()>> jobs;
+		{
+			std::lock_guard lock(_mainMutex);
+			jobs.swap(_mainJobs);
+		}
+		for (auto& j : jobs) {
+			try {
+				j();
+			} catch (const std::exception& ex) {
+				log::error("Runtime: main-thread job threw: {}", ex.what());
+			}
+		}
+	}
+
+	void Runtime::Pump()
+	{
+		RunMainThreadJobs();
+		if (_services.papyrus) {
+			_bus->Pump(*_services.papyrus);
+		}
+	}
+
+	// ============================================================= observers
+
+	void Runtime::InstallObservers()
+	{
+		_bus->AddObserver([this](const Event& e) {
+			_actorCache.Observe(e);
+			_inventory.Observe(e);
+		});
+		if (_config.rules.enableEventTriggers) {
+			_bus->AddObserver([this](const Event& e) { OnEventForTriggers(e); });
+		}
+	}
+
+	void Runtime::OnEventForTriggers(const Event& e)
+	{
+		// Dispatcher thread. Cheap check first: most events have no trigger rules.
+		if (!_rules.HasTrigger(e.type) || !_services.world) {
+			return;
+		}
+		if (!_triggerBuckets[static_cast<std::size_t>(e.type)].TryConsume(Clock::now())) {
+			_triggerThrottled.fetch_add(1, std::memory_order_relaxed);
+			return;
+		}
+		PostMain([this, e] {
+			const FormID subject = e.target ? e.target : e.source;
+			const FormID other = e.target ? e.source : e.target;
+			auto facts = GatherFacts(subject, other, &e);
+			thread_local std::mt19937 rng{ std::random_device{}() };
+			const auto matched = _rules.EvaluateTrigger(e.type, facts, rng);
+			if (!matched.empty()) {
+				_triggerRuns.fetch_add(1, std::memory_order_relaxed);
+				_rules.Execute(matched, facts, _actions, subject, other);
+			}
+		});
+	}
+
+	FactSet Runtime::GatherFacts(FormID subject, FormID other, const Event* e)
+	{
+		FactSet f;
+		if (_services.world) {
+			_services.world->CaptureWorldFacts(f);
+			if (subject) {
+				if (auto a = _services.world->CaptureActor(subject)) {
+					f.AddActor("subject", *a);
+				} else {
+					f.Set("subject.ref", FormRef{ subject });
+					for (auto k : KeywordsOf(subject)) {
+						f.Add("subject.keywords", FormRef{ k });
+					}
+				}
+			}
+			if (other) {
+				if (auto a = _services.world->CaptureActor(other)) {
+					f.AddActor("other", *a);
+				} else {
+					f.Set("other.ref", FormRef{ other });
+				}
+			}
+		}
+		if (e) {
+			f.Set("event.type", std::string(EventTypeName(e->type)));
+			f.Set("event.source", FormRef{ e->source });
+			f.Set("event.target", FormRef{ e->target });
+			f.Set("event.object", FormRef{ e->object });
+			f.Set("event.value", e->value);
+			f.Set("event.count", e->count);
+			if (e->object) {
+				for (auto k : KeywordsOf(e->object)) {
+					f.Add("event.object.keywords", FormRef{ k });
+				}
+			}
+		}
+		return f;
+	}
+
+	std::vector<FormID> Runtime::KeywordsOf(FormID form)
+	{
+		if (!form || !_services.world) {
+			return {};
+		}
+		return _keywords.GetOrLoad(form, [this](FormID id) { return _services.world->GetKeywords(id); });
+	}
+
+	// ================================================================ events
+
+	bool Runtime::PostCustomEvent(std::string_view name, FormID source, FormID target, FormID object, float value, std::int32_t count)
+	{
+		Event e;
+		e.source = source;
+		e.target = target;
+		e.object = object;
+		e.value = value;
+		e.count = count;
+		return _bus->PublishCustom(name, e);
+	}
+
+	// ================================================================= tasks
+
+	void Runtime::Complete(Receiver r, TaskId id, std::vector<Value> results)
+	{
+		Delivery d;
+		d.receiver = r;
+		d.kind = DeliveryKind::TaskComplete;
+		d.id = id;
+		d.result = _results->Put(std::move(results));
+		_bus->EnqueueDirect(std::move(d));
+	}
+
+	bool Runtime::StartTimer(Receiver r, float seconds, std::int32_t timerId, bool periodic)
+	{
+		if (!r.Valid() || !(seconds > 0.0f) || !std::isfinite(seconds)) {
+			return false;
+		}
+		seconds = std::max(seconds, 0.01f);
+		const auto delay = std::chrono::duration_cast<Duration>(std::chrono::duration<float>(seconds));
+		auto fire = [this, r, timerId, periodic](TaskContext&) {
+			if (!periodic) {
+				std::lock_guard lock(_timerMutex);
+				if (auto it = _timers.find(TimerKey(r.handle)); it != _timers.end()) {
+					it->second.erase(timerId);
+				}
+			}
+			Delivery d;
+			d.receiver = r;
+			d.kind = DeliveryKind::Timer;
+			d.id = timerId;
+			_bus->EnqueueDirect(std::move(d));
+		};
+		std::lock_guard lock(_timerMutex);
+		auto& slot = _timers[TimerKey(r.handle)];
+		if (auto it = slot.find(timerId); it != slot.end()) {
+			_tasks->Cancel(it->second);
+		}
+		slot[timerId] = periodic ? _tasks->SchedulePeriodic(delay, fire, TaskPriority::High) : _tasks->Schedule(delay, fire, TaskPriority::High);
+		return true;
+	}
+
+	bool Runtime::CancelTimer(Receiver r, std::int32_t timerId)
+	{
+		std::lock_guard lock(_timerMutex);
+		auto it = _timers.find(TimerKey(r.handle));
+		if (it == _timers.end()) {
+			return false;
+		}
+		auto t = it->second.find(timerId);
+		if (t == it->second.end()) {
+			return false;
+		}
+		_tasks->Cancel(t->second);
+		it->second.erase(t);
+		return true;
+	}
+
+	std::size_t Runtime::CancelTimersFor(Receiver r)
+	{
+		std::lock_guard lock(_timerMutex);
+		auto it = _timers.find(TimerKey(r.handle));
+		if (it == _timers.end()) {
+			return 0;
+		}
+		const auto n = it->second.size();
+		for (auto& [id, task] : it->second) {
+			_tasks->Cancel(task);
+		}
+		_timers.erase(it);
+		return n;
+	}
+
+	TaskId Runtime::ScanActorsAsync(Receiver r, ScanOptions opts)
+	{
+		if (!_services.world) {
+			return 0;
+		}
+		// Reserve an id now so Papyrus can match the callback; the real work hops
+		// main thread (snapshot) -> worker (filter/sort) -> pump (callback).
+		const TaskId id = _tasks->ReserveId();
+		PostMain([this, r, opts, id] {
+			auto snapshot = std::make_shared<std::vector<ActorSnapshot>>(_services.world->CaptureLoadedActors());
+			_tasks->Submit([this, r, opts, id, snapshot](TaskContext& ctx) {
+				std::vector<const ActorSnapshot*> hits;
+				for (const auto& a : *snapshot) {
+					if (ctx.Cancelled()) {
+						return;
+					}
+					if (a.isPlayer || (a.dead && !opts.includeDead)) {
+						continue;
+					}
+					if (opts.maxDistance > 0 && a.distanceToPlayer > opts.maxDistance) {
+						continue;
+					}
+					if (opts.onlyHostile && !a.hostileToPlayer) {
+						continue;
+					}
+					if (opts.onlyInCombat && !a.inCombat) {
+						continue;
+					}
+					if (opts.requiredKeyword && !std::binary_search(a.keywords.begin(), a.keywords.end(), opts.requiredKeyword)) {
+						continue;
+					}
+					if (opts.requiredFaction && !std::binary_search(a.factions.begin(), a.factions.end(), opts.requiredFaction)) {
+						continue;
+					}
+					hits.push_back(&a);
+				}
+				std::sort(hits.begin(), hits.end(), [](auto* x, auto* y) { return x->distanceToPlayer < y->distanceToPlayer; });
+				std::vector<Value> out;
+				const auto limit = static_cast<std::size_t>(std::max(opts.maxResults, 1));
+				for (std::size_t i = 0; i < hits.size() && i < limit; ++i) {
+					out.emplace_back(FormRef{ hits[i]->ref });
+				}
+				Complete(r, id, std::move(out));
+			});
+		});
+		return id;
+	}
+
+	TaskId Runtime::FilterByKeywordAsync(Receiver r, std::vector<FormID> forms, FormID keyword, bool keepMatches)
+	{
+		const TaskId id = _tasks->ReserveId();
+		PostMain([this, r, forms = std::move(forms), keyword, keepMatches, id]() mutable {
+			// Warm the keyword cache on the main thread; the worker only reads it.
+			for (auto f : forms) {
+				KeywordsOf(f);
+			}
+			_tasks->Submit([this, r, forms = std::move(forms), keyword, keepMatches, id](TaskContext&) {
+				std::vector<Value> out;
+				for (auto f : forms) {
+					const bool has = _keywords.Contains(f, keyword).value_or(false);
+					if (has == keepMatches) {
+						out.emplace_back(FormRef{ f });
+					}
+				}
+				Complete(r, id, std::move(out));
+			});
+		});
+		return id;
+	}
+
+	TaskId Runtime::EvaluateRulesAsync(Receiver r, std::string domain, FormID subject, FormID other, bool execute)
+	{
+		const TaskId id = _tasks->ReserveId();
+		PostMain([this, r, domain = std::move(domain), subject, other, execute, id] {
+			auto facts = std::make_shared<FactSet>(GatherFacts(subject, other, nullptr));
+			_tasks->Submit([this, r, domain, subject, other, execute, id, facts](TaskContext&) {
+				auto matched = _rules.Evaluate(domain, *facts);
+				std::vector<Value> ids;
+				for (const auto& m : matched) {
+					ids.emplace_back(m->id);
+				}
+				if (execute && !matched.empty()) {
+					PostMain([this, matched = std::move(matched), facts, subject, other] {
+						_rules.Execute(matched, *facts, _actions, subject, other);
+					});
+				}
+				Complete(r, id, std::move(ids));
+			});
+		});
+		return id;
+	}
+
+	std::int32_t Runtime::EvaluateRulesNow(std::string_view domain, FormID subject, FormID other, bool execute)
+	{
+		const auto facts = GatherFacts(subject, other, nullptr);
+		const auto matched = _rules.Evaluate(domain, facts);
+		if (execute && !matched.empty()) {
+			_rules.Execute(matched, facts, _actions, subject, other);
+		}
+		return static_cast<std::int32_t>(matched.size());
+	}
+
+	// ================================================================= rules
+
+	RuleLoadReport Runtime::LoadRulesJson(std::string_view json, std::string_view origin, std::string_view plugin)
+	{
+		RuleLoader loader(_rules, _services.forms);
+		auto r = loader.LoadJson(json, origin, plugin);
+		for (const auto& e : r.errors) {
+			log::warn("Rules: {}", e);
+		}
+		return r;
+	}
+
+	RuleLoadReport Runtime::ReloadRuleFiles()
+	{
+		// Drop every file-originated rule, then load the directory fresh so that
+		// override resolution sees all files again.
+		for (const auto& r : _rules.All()) {
+			if (r->origin.ends_with(".json") || r->origin.ends_with(".csv")) {
+				_rules.Remove(r->id);
+			}
+		}
+		RuleLoader loader(_rules, _services.forms);
+		return loader.LoadDirectory(_config.rules.directory);
+	}
+
+	void Runtime::RegisterRuleCallback(Receiver r, std::string_view domain)
+	{
+		std::lock_guard lock(_ruleCbMutex);
+		auto& list = _ruleCallbacks[ToLower(domain)];
+		if (std::find(list.begin(), list.end(), r) == list.end()) {
+			list.push_back(r);
+		}
+	}
+
+	void Runtime::UnregisterRuleCallback(Receiver r, std::string_view domain)
+	{
+		std::lock_guard lock(_ruleCbMutex);
+		if (auto it = _ruleCallbacks.find(ToLower(domain)); it != _ruleCallbacks.end()) {
+			std::erase(it->second, r);
+		}
+	}
+
+	void Runtime::RegisterCoreActions()
+	{
+		// Engine-independent actions. The F4SE layer adds AddItem, CastSpell, etc.
+		_actions.Register("SetData", [this](const RuleActionContext& c) {
+			const auto& a = c.action;
+			_data.MapSet(a.Param("namespace", c.facts).AsString(), a.Param("map", c.facts).AsString(),
+				a.Param("key", c.facts).AsString(), a.Param("value", c.facts));
+			return true;
+		});
+		_actions.Register("AddData", [this](const RuleActionContext& c) {
+			const auto& a = c.action;
+			_data.MapAdd(a.Param("namespace", c.facts).AsString(), a.Param("map", c.facts).AsString(),
+				a.Param("key", c.facts).AsString(), a.Param("amount", c.facts, Value(1)));
+			return true;
+		});
+		_actions.Register("AddToSet", [this](const RuleActionContext& c) {
+			const auto& a = c.action;
+			_data.SetAdd(a.Param("namespace", c.facts).AsString(), a.Param("set", c.facts).AsString(),
+				a.Param("value", c.facts, Value(FormRef{ c.subject })));
+			return true;
+		});
+		_actions.Register("PostEvent", [this](const RuleActionContext& c) {
+			const auto& a = c.action;
+			return PostCustomEvent(a.Param("name", c.facts, Value(c.rule.id)).AsString(), c.subject, c.target,
+				a.Param("object", c.facts).AsForm(), a.Param("value", c.facts).AsFloat(), a.Param("count", c.facts).AsInt());
+		});
+		_actions.Register("Log", [](const RuleActionContext& c) {
+			log::info("Rule '{}': {}", c.rule.id, c.action.Param("text", c.facts).AsString());
+			return true;
+		});
+		_actions.Register("Callback", [this](const RuleActionContext& c) {
+			std::vector<Receiver> receivers;
+			{
+				std::lock_guard lock(_ruleCbMutex);
+				if (auto it = _ruleCallbacks.find(ToLower(c.rule.domain)); it != _ruleCallbacks.end()) {
+					receivers = it->second;
+				}
+			}
+			for (const auto& r : receivers) {
+				Delivery d;
+				d.receiver = r;
+				d.kind = DeliveryKind::Rule;
+				d.tag = c.action.Param("tag", c.facts, Value(c.rule.id)).AsString();
+				d.event.source = c.subject;
+				d.event.target = c.target;
+				d.event.value = c.action.Param("value", c.facts).AsFloat();
+				d.event.count = c.action.Param("count", c.facts).AsInt();
+				_bus->EnqueueDirect(std::move(d));
+			}
+			return true;
+		});
+	}
+
+	// =========================================================== diagnostics
+
+	std::string Runtime::DiagnosticsReport() const
+	{
+		const auto bs = _bus->GetStats();
+		const auto ts = _tasks->GetStats();
+		const auto ks = _keywords.GetStats();
+		std::string s = std::format("==== Runtime Framework {} diagnostics ====\n", kVersionString);
+		s += std::format("load: {} (pump latency {:.1f} ms)\n", LoadLevelName(_backpressure->Level()), _backpressure->SmoothedLatencyMs());
+		s += std::format("event queue: depth {} / {} (high water {}), pushed {}, overflowed {}\n", bs.queue.depth, bs.queue.capacity,
+			bs.queue.highWater, bs.queue.pushed, bs.queue.overflowed);
+		s += std::format("dispatcher: pending {}, outbound {}, pumps {}, quarantined {}, receivers gone {}\n", bs.pending, bs.outbound,
+			bs.pumps, bs.quarantined, bs.receiversGone);
+		s += std::format("subscriptions: {}\n", _bus->SubscriptionCount());
+		s += std::format("tasks: {} workers, submitted {}, completed {}, failed {}, cancelled {}, queued {}, scheduled {}, running {}\n",
+			_tasks->WorkerCount(), ts.submitted, ts.completed, ts.failed, ts.cancelled, ts.queued, ts.scheduled, ts.running);
+		s += std::format("data: {} containers, {} live results\n", _data.ContainerCount(), _results->Size());
+		s += std::format("caches: {} actors, keyword cache {} forms ({} hits / {} misses)\n", _actorCache.Size(), _keywords.Size(), ks.hits, ks.misses);
+		s += std::format("rules: {} active, {} overrides, trigger runs {}, trigger throttled {}\n", _rules.Count(), _rules.OverrideCount(),
+			_triggerRuns.load(), _triggerThrottled.load());
+		s += _profiler.Report();
+		return s;
+	}
+
+	void Runtime::LogDiagnostics() const
+	{
+		for (auto line : Split(DiagnosticsReport(), '\n')) {
+			if (!line.empty()) {
+				log::info("{}", line);
+			}
+		}
+	}
+
+	// =========================================================== persistence
+
+	std::vector<std::uint8_t> Runtime::SaveRecord(std::uint32_t type) const
+	{
+		BinaryWriter w;
+		switch (type) {
+		case kRecordSubscriptions:
+			_bus->Serialize(w);
+			break;
+		case kRecordData:
+			_data.Serialize(w);
+			break;
+		case kRecordRuleCallbacks:
+			{
+				std::lock_guard lock(_ruleCbMutex);
+				std::uint32_t n = 0;
+				for (const auto& [d, list] : _ruleCallbacks) {
+					n += static_cast<std::uint32_t>(list.size());
+				}
+				w.U32(n);
+				for (const auto& [d, list] : _ruleCallbacks) {
+					for (const auto& r : list) {
+						w.Str(d);
+						w.U64(r.handle);
+						w.U32(r.vmType);
+					}
+				}
+				break;
+			}
+		default:
+			break;
+		}
+		return w.Take();
+	}
+
+	bool Runtime::LoadRecord(std::uint32_t type, std::uint32_t version, std::span<const std::uint8_t> data,
+		const BinaryReader::FormRemap& remapForm, const HandleRemap& remapHandle)
+	{
+		if (version != kRecordVersion) {
+			log::error("Runtime: record {:08X} has unsupported version {}", type, version);
+			return false;
+		}
+		BinaryReader r(data, remapForm);
+		switch (type) {
+		case kRecordSubscriptions:
+			return _bus->Deserialize(r, remapHandle);
+		case kRecordData:
+			return _data.Deserialize(r);
+		case kRecordRuleCallbacks:
+			{
+				std::uint32_t n;
+				if (!r.U32(n)) {
+					return false;
+				}
+				for (std::uint32_t i = 0; i < n; ++i) {
+					std::string domain;
+					Receiver rec;
+					if (!r.Str(domain) || !r.U64(rec.handle) || !r.U32(rec.vmType)) {
+						return false;
+					}
+					if (auto h = remapHandle ? remapHandle(rec.handle) : std::optional<VMHandle>(rec.handle)) {
+						rec.handle = *h;
+						RegisterRuleCallback(rec, domain);
+					}
+				}
+				return true;
+			}
+		default:
+			log::warn("Runtime: unknown record type {:08X}", type);
+			return false;
+		}
+	}
+}

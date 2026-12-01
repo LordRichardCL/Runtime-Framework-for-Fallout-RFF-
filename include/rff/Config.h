@@ -1,0 +1,76 @@
+#pragma once
+// Runtime configuration, loaded from Data/F4SE/Plugins/RuntimeFramework.ini.
+// Every field has a safe default so a missing or partial INI is never fatal.
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+
+#include "rff/Log.h"
+
+namespace rff
+{
+	// Raw INI document: section -> key -> value (keys/sections lower-cased).
+	class IniDocument
+	{
+	public:
+		static IniDocument Parse(std::string_view text);
+		static IniDocument LoadFile(const std::string& path, bool* found = nullptr);
+
+		[[nodiscard]] const std::string* Find(std::string_view section, std::string_view key) const;
+		[[nodiscard]] std::string GetString(std::string_view section, std::string_view key, std::string def) const;
+		[[nodiscard]] std::int64_t GetInt(std::string_view section, std::string_view key, std::int64_t def) const;
+		[[nodiscard]] double GetFloat(std::string_view section, std::string_view key, double def) const;
+		[[nodiscard]] bool GetBool(std::string_view section, std::string_view key, bool def) const;
+
+	private:
+		std::map<std::string, std::map<std::string, std::string>> _sections;
+	};
+
+	struct Config
+	{
+		struct General
+		{
+			log::Level logLevel{ log::Level::Info };
+			bool enableProfiling{ false };
+		} general;
+
+		struct EventBus
+		{
+			std::uint32_t queueCapacity{ 16384 };        // events buffered between hooks and dispatcher
+			std::uint32_t backlogCapacity{ 32768 };      // deliveries waiting for the main thread
+			std::uint32_t maxDeliveriesPerPump{ 256 };   // Papyrus events sent per main-thread pump at Normal load
+			std::uint32_t dispatchIntervalMs{ 5 };       // dispatcher wake-up cadence
+			std::uint32_t auxSlots{ 8192 };              // ring size for aux payloads (max 65535)
+			bool coalesce{ true };                       // merge bursts of identical-key events (e.g. AV changes)
+		} eventBus;
+
+		struct Tasks
+		{
+			std::int32_t workerThreads{ 0 };             // 0 = auto (hardware threads - 2, min 1, max 8)
+			std::uint32_t resultTtlSeconds{ 120 };       // unreleased task results expire after this
+			std::uint32_t maxResultSets{ 4096 };
+		} tasks;
+
+		struct Safety
+		{
+			float subscriberRate{ 200.0f };              // sustained events/second per subscriber
+			float subscriberBurst{ 400.0f };             // burst allowance per subscriber
+			std::uint32_t elevatedLatencyMs{ 40 };       // main-thread pump latency -> Elevated
+			std::uint32_t criticalLatencyMs{ 200 };      // main-thread pump latency -> Critical
+			std::uint32_t quarantineAfterFailures{ 16 }; // consecutive delivery failures before a subscriber is dropped
+			std::uint32_t slowHandlerMs{ 50 };           // handler duration considered "slow" (when measurable)
+		} safety;
+
+		struct Rules
+		{
+			std::string directory{ "Data/F4SE/Plugins/RuntimeFramework/Rules" };
+			bool autoLoad{ true };
+			bool enableEventTriggers{ true };
+		} rules;
+
+		static Config FromIni(const IniDocument& ini);
+		static Config Load(const std::string& path);  // logs and falls back to defaults
+	};
+}

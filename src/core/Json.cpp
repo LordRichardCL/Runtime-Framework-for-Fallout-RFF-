@@ -1,0 +1,360 @@
+#include "rff/Json.h"
+
+#include <cctype>
+#include <charconv>
+#include <format>
+
+#include "rff/Types.h"
+
+namespace rff::json
+{
+	const std::string& Value::AsString() const
+	{
+		static const std::string empty;
+		return IsString() ? std::get<std::string>(_v) : empty;
+	}
+
+	const Array& Value::AsArray() const
+	{
+		static const Array empty;
+		return IsArray() ? *std::get<std::shared_ptr<Array>>(_v) : empty;
+	}
+
+	const Object& Value::AsObject() const
+	{
+		static const Object empty;
+		return IsObject() ? *std::get<std::shared_ptr<Object>>(_v) : empty;
+	}
+
+	const Value& Value::operator[](std::string_view key) const
+	{
+		static const Value null;
+		for (const auto& [k, v] : AsObject()) {
+			if (IEquals(k, key)) {
+				return v;
+			}
+		}
+		return null;
+	}
+
+	bool Value::Has(std::string_view key) const
+	{
+		for (const auto& [k, v] : AsObject()) {
+			if (IEquals(k, key)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	namespace
+	{
+		class Parser
+		{
+		public:
+			explicit Parser(std::string_view t) : _t(t) {}
+
+			bool Run(Value& out, ParseError& err)
+			{
+				if (!ParseValue(out, 0)) {
+					Fill(err);
+					return false;
+				}
+				SkipWs();
+				if (_p != _t.size()) {
+					_error = "trailing characters after document";
+					Fill(err);
+					return false;
+				}
+				return true;
+			}
+
+		private:
+			static constexpr int kMaxDepth = 64;
+
+			void Fill(ParseError& err) const
+			{
+				err.message = _error;
+				err.line = 1;
+				err.column = 1;
+				for (std::size_t i = 0; i < _p && i < _t.size(); ++i) {
+					if (_t[i] == '\n') {
+						++err.line;
+						err.column = 1;
+					} else {
+						++err.column;
+					}
+				}
+			}
+
+			bool Fail(std::string msg)
+			{
+				if (_error.empty()) {
+					_error = std::move(msg);
+				}
+				return false;
+			}
+
+			void SkipWs()
+			{
+				while (_p < _t.size()) {
+					const char c = _t[_p];
+					if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+						++_p;
+					} else if (c == '/' && _p + 1 < _t.size() && _t[_p + 1] == '/') {
+						while (_p < _t.size() && _t[_p] != '\n') {
+							++_p;
+						}
+					} else if (c == '/' && _p + 1 < _t.size() && _t[_p + 1] == '*') {
+						const auto end = _t.find("*/", _p + 2);
+						_p = end == std::string_view::npos ? _t.size() : end + 2;
+					} else {
+						break;
+					}
+				}
+			}
+
+			bool Consume(char c)
+			{
+				SkipWs();
+				if (_p < _t.size() && _t[_p] == c) {
+					++_p;
+					return true;
+				}
+				return false;
+			}
+
+			bool ParseValue(Value& out, int depth)
+			{
+				if (depth > kMaxDepth) {
+					return Fail("nesting too deep");
+				}
+				SkipWs();
+				if (_p >= _t.size()) {
+					return Fail("unexpected end of input");
+				}
+				const char c = _t[_p];
+				if (c == '{') {
+					return ParseObject(out, depth);
+				}
+				if (c == '[') {
+					return ParseArray(out, depth);
+				}
+				if (c == '"') {
+					std::string s;
+					if (!ParseString(s)) {
+						return false;
+					}
+					out = Value(std::move(s));
+					return true;
+				}
+				if (_t.substr(_p, 4) == "true") {
+					_p += 4;
+					out = Value(true);
+					return true;
+				}
+				if (_t.substr(_p, 5) == "false") {
+					_p += 5;
+					out = Value(false);
+					return true;
+				}
+				if (_t.substr(_p, 4) == "null") {
+					_p += 4;
+					out = Value();
+					return true;
+				}
+				if (c == '-' || (c >= '0' && c <= '9')) {
+					return ParseNumber(out);
+				}
+				return Fail(std::format("unexpected character '{}'", c));
+			}
+
+			bool ParseNumber(Value& out)
+			{
+				const auto start = _p;
+				if (_t[_p] == '-') {
+					++_p;
+				}
+				while (_p < _t.size() && (std::isdigit(static_cast<unsigned char>(_t[_p])) || _t[_p] == '.' || _t[_p] == 'e' ||
+											 _t[_p] == 'E' || _t[_p] == '+' || _t[_p] == '-')) {
+					++_p;
+				}
+				double d = 0;
+				auto [ptr, ec] = std::from_chars(_t.data() + start, _t.data() + _p, d);
+				if (ec != std::errc{} || ptr != _t.data() + _p) {
+					_p = start;
+					return Fail("invalid number");
+				}
+				out = Value(d);
+				return true;
+			}
+
+			static void AppendUtf8(std::string& s, std::uint32_t cp)
+			{
+				if (cp < 0x80) {
+					s.push_back(static_cast<char>(cp));
+				} else if (cp < 0x800) {
+					s.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+					s.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+				} else if (cp < 0x10000) {
+					s.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+					s.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+					s.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+				} else {
+					s.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+					s.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+					s.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+					s.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+				}
+			}
+
+			bool ParseHex4(std::uint32_t& cp)
+			{
+				if (_p + 4 > _t.size()) {
+					return Fail("truncated \\u escape");
+				}
+				auto [ptr, ec] = std::from_chars(_t.data() + _p, _t.data() + _p + 4, cp, 16);
+				if (ec != std::errc{} || ptr != _t.data() + _p + 4) {
+					return Fail("invalid \\u escape");
+				}
+				_p += 4;
+				return true;
+			}
+
+			bool ParseString(std::string& s)
+			{
+				++_p;  // opening quote
+				while (_p < _t.size()) {
+					const char c = _t[_p++];
+					if (c == '"') {
+						return true;
+					}
+					if (c != '\\') {
+						s.push_back(c);
+						continue;
+					}
+					if (_p >= _t.size()) {
+						break;
+					}
+					const char e = _t[_p++];
+					switch (e) {
+					case '"':
+					case '\\':
+					case '/':
+						s.push_back(e);
+						break;
+					case 'b':
+						s.push_back('\b');
+						break;
+					case 'f':
+						s.push_back('\f');
+						break;
+					case 'n':
+						s.push_back('\n');
+						break;
+					case 'r':
+						s.push_back('\r');
+						break;
+					case 't':
+						s.push_back('\t');
+						break;
+					case 'u':
+						{
+							std::uint32_t cp;
+							if (!ParseHex4(cp)) {
+								return false;
+							}
+							if (cp >= 0xD800 && cp <= 0xDBFF && _t.substr(_p, 2) == "\\u") {
+								_p += 2;
+								std::uint32_t lo;
+								if (!ParseHex4(lo)) {
+									return false;
+								}
+								cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+							}
+							AppendUtf8(s, cp);
+							break;
+						}
+					default:
+						return Fail(std::format("invalid escape '\\{}'", e));
+					}
+				}
+				return Fail("unterminated string");
+			}
+
+			bool ParseArray(Value& out, int depth)
+			{
+				++_p;
+				Array arr;
+				while (true) {
+					if (Consume(']')) {
+						break;
+					}
+					Value v;
+					if (!ParseValue(v, depth + 1)) {
+						return false;
+					}
+					arr.push_back(std::move(v));
+					if (Consume(',')) {
+						continue;
+					}
+					if (Consume(']')) {
+						break;
+					}
+					return Fail("expected ',' or ']'");
+				}
+				out = Value(std::move(arr));
+				return true;
+			}
+
+			bool ParseObject(Value& out, int depth)
+			{
+				++_p;
+				Object obj;
+				while (true) {
+					if (Consume('}')) {
+						break;
+					}
+					SkipWs();
+					if (_p >= _t.size() || _t[_p] != '"') {
+						return Fail("expected object key");
+					}
+					std::string key;
+					if (!ParseString(key)) {
+						return false;
+					}
+					if (!Consume(':')) {
+						return Fail("expected ':'");
+					}
+					Value v;
+					if (!ParseValue(v, depth + 1)) {
+						return false;
+					}
+					obj.emplace_back(std::move(key), std::move(v));
+					if (Consume(',')) {
+						continue;
+					}
+					if (Consume('}')) {
+						break;
+					}
+					return Fail("expected ',' or '}'");
+				}
+				out = Value(std::move(obj));
+				return true;
+			}
+
+			std::string_view _t;
+			std::size_t _p{ 0 };
+			std::string _error;
+		};
+	}
+
+	bool Parse(std::string_view text, Value& out, ParseError& err)
+	{
+		if (text.size() >= 3 && static_cast<unsigned char>(text[0]) == 0xEF && static_cast<unsigned char>(text[1]) == 0xBB &&
+			static_cast<unsigned char>(text[2]) == 0xBF) {
+			text.remove_prefix(3);  // UTF-8 BOM
+		}
+		return Parser(text).Run(out, err);
+	}
+}
