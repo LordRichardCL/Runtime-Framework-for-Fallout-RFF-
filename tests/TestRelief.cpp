@@ -157,6 +157,6 @@ iReliefMaxSeconds = 2
 		rt.OnVMStats(5, 900, 0, 0);
 		sched.RunFrame();
 		CHECK(!tuning.raised);
-		CHECK(rt.StabilizationReport().find("UNAVAILABLE (missing)") != std::string::npos);
+		CHECK(rt.StabilizationReport().find("NOT ACTING (missing)") != std::string::npos);
 	}
 }

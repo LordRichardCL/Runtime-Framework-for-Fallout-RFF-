@@ -346,7 +346,15 @@ namespace rff::f4se
 			error = "fUpdateBudgetMS:Papyrus / fExtraTaskletBudgetMS:Papyrus not found";
 			return false;
 		}
-		// Never lower what the user configured.
+		// Never lower what the user configured. If the user's own budget already
+		// meets the relief values, there is nothing to do: say so instead of claiming a raise.
+		const bool raisesUpdate = _update && updateMs > _origUpdate;
+		const bool raisesTasklet = _tasklet && taskletMs > _origTasklet;
+		if (!raisesUpdate && !raisesTasklet) {
+			error = std::format("your [Papyrus] budget is already {:.1f}/{:.1f} ms, at or above the relief values {:.1f}/{:.1f} ms; nothing to raise",
+				_origUpdate, _origTasklet, updateMs, taskletMs);
+			return false;
+		}
 		if (_update) {
 			_update->SetFloat(std::max(_origUpdate, updateMs));
 		}

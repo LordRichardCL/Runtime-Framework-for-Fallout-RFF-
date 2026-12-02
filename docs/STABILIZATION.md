@@ -112,7 +112,7 @@ The VM's per-frame time is a game setting: `[Papyrus] fUpdateBudgetMS` (plus `fE
 | Bounded cost | Extra frame time only during a backlog, capped per episode at `iReliefMaxSeconds` (default 60 s). A backlog that outlasts that isn't a burst, so the original budget comes back |
 | Respects the user | Never lowers a value you set yourself. It uses the main INI collection, never `Fallout4Prefs.ini`, so nothing is written back to your files |
 | Visible | Log lines when the budget is raised or restored; `+budget` on the indicator; a report section |
-| Fails safe | If the settings can't be found, relief reports itself `UNAVAILABLE` and keeps measuring |
+| Fails safe | If the settings can't be found, or your own values already meet the relief values (many setups run 2.4 ms, some 8 ms), relief reports `NOT ACTING` with the reason and keeps measuring |
 
 **Not yet confirmed:** whether the engine reads these settings every frame, or only at startup. That's why relief measures its own effect. Every **backlog episode** (Normal, then Elevated/Critical, then Normal) is recorded with its duration, peak and **drain rate**: stacks cleared per second from the peak to the end.
 

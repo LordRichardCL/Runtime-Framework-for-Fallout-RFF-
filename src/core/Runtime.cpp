@@ -519,7 +519,7 @@ namespace rff
 					log::info("Stabilization: VM backed up ({} suspended stacks); Papyrus budget raised to {:.1f}/{:.1f} ms",
 						_monitor.Stats().suspended, cfg.updateBudgetMs, cfg.taskletBudgetMs);
 				} else {
-					log::warn("Stabilization: backlog relief unavailable ({}); measuring only", err);
+					log::info("Stabilization: backlog relief not acting ({}); measuring only", err);
 					_relief.NoteUnavailable(err);
 				}
 			} else {

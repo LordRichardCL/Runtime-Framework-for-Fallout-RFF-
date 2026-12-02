@@ -119,7 +119,7 @@ namespace rff
 		std::string r = std::format("Backlog relief ({}, Papyrus budget raised to {:.1f}/{:.1f} ms while Elevated or Critical, cap {:.0f} s): ",
 			CoalesceModeName(_cfg.mode), _cfg.updateBudgetMs, _cfg.taskletBudgetMs, Secs(_cfg.maxBoost));
 		if (!_unavailable.empty()) {
-			r += std::format("UNAVAILABLE ({}); measuring only\n", _unavailable);
+			r += std::format("NOT ACTING ({}); measuring only. ", _unavailable);
 		}
 		if (_stats.episodes == 0) {
 			r += "no backlog episodes yet\n";
