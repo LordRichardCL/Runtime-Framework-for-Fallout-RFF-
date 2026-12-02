@@ -100,6 +100,30 @@ OnMagicEffectApply coalescing (DryRun, 100 ms window): 2048465 applications, 121
 
 `UnderLoad` needs `bEnablePapyrusMonitor = true`; without the monitor the VM never counts as loaded, so nothing is skipped (RFF logs a warning). In DryRun the report shows what this setting *would* skip, how many repeats passed because the VM was Normal, and the per-second total of all repeats. The verdict judges that total, so it stays meaningful whatever the load was during the session.
 
+## Phase 2d: backlog relief, the dump-prevention step (implemented, opt-in)
+
+The first session's only real stack dump came at save load: suspended stacks went from about 70 to 1,309. That's a burst, not a broken script. The VM was simply given more work than its per-frame time allows.
+
+The VM's per-frame time is a game setting: `[Papyrus] fUpdateBudgetMS` (plus `fExtraTaskletBudgetMS`), 1.2 ms by default. `sBacklogRelief = Enforce` raises both, to 4 ms by default, while the monitor sees the VM as Elevated or Critical, and restores the original values when it's back to Normal.
+
+| Property | How |
+|---|---|
+| No hooks | Two floats in the game's INI setting collection are changed on the main thread |
+| Bounded cost | Extra frame time only during a backlog, capped per episode at `iReliefMaxSeconds` (default 60 s). A backlog that outlasts that isn't a burst, so the original budget comes back |
+| Respects the user | Never lowers a value you set yourself. It uses the main INI collection, never `Fallout4Prefs.ini`, so nothing is written back to your files |
+| Visible | Log lines when the budget is raised or restored; `+budget` on the indicator; a report section |
+| Fails safe | If the settings can't be found, relief reports itself `UNAVAILABLE` and keeps measuring |
+
+**Not yet confirmed:** whether the engine reads these settings every frame, or only at startup. That's why relief measures its own effect. Every **backlog episode** (Normal, then Elevated/Critical, then Normal) is recorded with its duration, peak and **drain rate**: stacks cleared per second from the peak to the end.
+
+```
+Backlog relief (DryRun, Papyrus budget raised to 4.0/4.0 ms while Elevated or Critical, cap 60 s): 2 backlog episodes, longest 41.2 s, peak 1309 suspended stacks; budget would have been raised for 52.0 s in total
+  average drain rate 31 stacks/s over 2 episodes (compare DryRun vs Enforce sessions: faster = relief helps)
+  at +0.4 min: 41.2 s (Critical), 260 -> peak 1309 -> 180 suspended, drain 29/s, boost 41.2 s
+```
+
+The numbers above illustrate the format; they're not measured data. Run one session on `DryRun` and one on `Enforce`, loading the same save. If the drain rate on Enforce is clearly higher, relief works; if it's the same, the engine caches the setting and relief can stay Off.
+
 ## Known error loops (`sIgnoreErrorScripts`)
 
 Some error loops are known and accepted: a mod you're working on, a merged or redirected setup. They kept the indicator on `ERROR FLOOD` and buried everything else. `sIgnoreErrorScripts` takes a comma list of script names (a trailing `*` matches a prefix). Those scripts are still counted and listed in the report, marked `[ignored]`, but they don't count toward the error rate or the flood state.
@@ -137,7 +161,7 @@ Each part will be a separate INI switch, off by default, and tested against Buff
 
 1. **Event storm damping for the remaining vanilla events.** `OnMagicEffectApply` and `OnHit` are done (above), without hooks. `OnItemAdded`/`OnItemRemoved` go through a different path (inventory event filters per script), and the rest would need the VM's event dispatch (`SendEvent`) hooked through Address Library IDs for both runtimes.
 2. **Per-script rate limits for flagged scripts.** Scripts the monitor identifies as runaway (sustained error spam, repeated presence in dumped stacks) get their *event deliveries* rate-limited. They're never stopped; their events are only spread out.
-3. **Dump prevention.** As suspended stacks approach the dump threshold, defer non-critical events (only the coalescable ones above) until the backlog drains.
+3. **Dump prevention.** The first step, backlog relief, is done (above). Coalescing can already restrict itself to loaded periods (`sCoalesceWhen = UnderLoad`). Deferring events until the backlog drains would come next, if the relief data shows it's needed.
 4. **Reporting first.** Before any of the above acts in a session, it will log what it *would* have done (a "dry run" mode). That way the benefit and the risk are visible on a real modlist before anything changes.
 
 **What phase 2 will deliberately not do:**

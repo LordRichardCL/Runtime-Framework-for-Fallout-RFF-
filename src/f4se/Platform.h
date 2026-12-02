@@ -30,6 +30,24 @@ namespace rff::f4se
 		std::optional<std::string> PluginNameOf(FormID id) const override;
 	};
 
+	// Backlog relief: the game's [Papyrus] fUpdateBudgetMS / fExtraTaskletBudgetMS.
+	// Only the main INI collection is used (never Fallout4Prefs.ini), so a raised
+	// value is never written back to the user's settings files.
+	class VMTuning final : public IVMTuning
+	{
+	public:
+		bool RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error) override;
+		void RestorePapyrusBudget() override;
+
+	private:
+		RE::Setting* _update{ nullptr };
+		RE::Setting* _tasklet{ nullptr };
+		float _origUpdate{ 0.0f };
+		float _origTasklet{ 0.0f };
+		bool _resolved{ false };
+		bool _raised{ false };
+	};
+
 	class WorldProvider final : public IWorldProvider
 	{
 	public:

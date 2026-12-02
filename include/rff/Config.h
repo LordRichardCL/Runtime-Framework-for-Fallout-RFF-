@@ -121,6 +121,11 @@ namespace rff
 			// Scripts whose errors are known and accepted (comma list; a trailing * matches a prefix).
 			// Still reported, but they don't count toward an error flood.
 			std::string ignoreErrorScripts;
+			// Phase 2d: backlog relief. Off | DryRun | Enforce. Needs the monitor.
+			std::string backlogRelief{ "Off" };
+			float reliefUpdateBudgetMs{ 4.0f };
+			float reliefTaskletBudgetMs{ 4.0f };
+			std::uint32_t reliefMaxSeconds{ 60 };
 			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm
 		} stabilization;
 

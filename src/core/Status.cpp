@@ -73,6 +73,9 @@ namespace rff
 				s.text += vm.errorsPerSecond >= 1000 ? std::format(" err {:.1f}k/s", vm.errorsPerSecond / 1000.0)
 				                                     : std::format(" err {}/s", vm.errorsPerSecond);
 			}
+			if (rt.Relief().Mode() == CoalesceMode::Enforce && rt.Relief().Boosted()) {
+				s.text += " +budget";  // backlog relief is giving the VM extra time
+			}
 		}
 		if (_cfg.showLastEvent) {
 			if (const auto last = rt.LastEvent(); !last.name.empty()) {

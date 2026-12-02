@@ -24,6 +24,7 @@ namespace rff::f4se
 		PapyrusSink g_sink;
 		FormResolver g_forms;
 		WorldProvider g_world;
+		VMTuning g_vmTuning;
 
 		constexpr std::uint32_t kSerializationID = MakeTag("RFF_");
 		constexpr std::uint32_t kRecordTypes[] = { kRecordSubscriptions, kRecordData, kRecordRuleCallbacks };
@@ -218,6 +219,7 @@ namespace rff::f4se
 		services.scheduler = &g_scheduler;
 		services.forms = &g_forms;
 		services.world = &g_world;
+		services.vmTuning = &g_vmTuning;
 		g_runtime->Initialize(services);
 		SetApiRuntime(g_runtime.get());
 

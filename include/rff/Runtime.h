@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "rff/Caches.h"
+#include "rff/BacklogRelief.h"
 #include "rff/CoalescingGate.h"
 #include "rff/Config.h"
 #include "rff/DataStore.h"
@@ -95,6 +96,7 @@ namespace rff
 		const PlatformServices& Services() const noexcept { return _services; }
 		PapyrusMonitor& Monitor() noexcept { return _monitor; }
 		StormDetector& Storms() noexcept { return _storms; }
+		BacklogRelief& Relief() noexcept { return _relief; }
 		// Phase 2 OnMagicEffectApply gate (mode from [Stabilization] sMagicEffectCoalescing;
 		// exclusions are resolved in OnDataLoaded).
 		CoalescingGate& MagicEffectGate() noexcept { return *_magicGate; }
@@ -190,6 +192,8 @@ namespace rff
 		ActionRegistry _actions;
 		PapyrusMonitor _monitor;
 		StormDetector _storms;
+		BacklogRelief _relief;
+		void ApplyRelief(ReliefAction action);
 		std::unique_ptr<CoalescingGate> _magicGate;
 		std::unique_ptr<CoalescingGate> _hitGate;
 		CoalescingGateConfig MagicGateConfig(bool resolveExclusions);

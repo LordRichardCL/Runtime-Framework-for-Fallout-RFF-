@@ -18,7 +18,7 @@ The design comes from the project brief (*Fallout 4 Runtime Extension Framework*
 | 4 | Rule engine, data-driven logic | ✅ core + adapter |
 | 5 | Safety net and diagnostics | ✅ core + adapter |
 
-> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 95 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
+> **Status.** The engine-agnostic **core** (`include/rff`, `src/core`) is covered by 100 unit tests. They pass on GCC and Clang and are clean under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
 >
 > The **F4SE adapter** (`src/f4se`) targets [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4) (MIT), pinned as a submodule. One DLL supports both **1.10.163 (OG / downgraded)** and **1.10.984+ (Next-Gen)**. Two checks run on every push:
 >
@@ -105,7 +105,7 @@ Measured core overhead (Release build, `rff_bench`, Linux x64; this is the frame
 
 1. Download the **`RuntimeFramework-mod`** artifact from the latest CI run, or build it yourself (below).
 2. Install it alongside F4SE and Address Library.
-3. Load a save. A status label appears in the **top-right of the HUD** (`RFF 0.8.0 | OK | …`, green when healthy). A built-in self-test also runs automatically and reports `N/N passed`.
+3. Load a save. A status label appears in the **top-right of the HUD** (`RFF 0.9.0 | OK | …`, green when healthy). A built-in self-test also runs automatically and reports `N/N passed`.
 
 Every setting, including the indicator's position, colours and contents, is documented in [`config/RuntimeFramework.ini`](config/RuntimeFramework.ini).
 

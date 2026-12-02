@@ -197,6 +197,10 @@ namespace rff
 		st.hitCoalesceExcludeSources = std::string(Trim(ini.GetString("Stabilization", "sHitCoalesceExcludeSources", st.hitCoalesceExcludeSources)));
 		st.coalesceWhen = std::string(Trim(ini.GetString("Stabilization", "sCoalesceWhen", st.coalesceWhen)));
 		st.ignoreErrorScripts = std::string(Trim(ini.GetString("Stabilization", "sIgnoreErrorScripts", st.ignoreErrorScripts)));
+		st.backlogRelief = std::string(Trim(ini.GetString("Stabilization", "sBacklogRelief", st.backlogRelief)));
+		st.reliefUpdateBudgetMs = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fReliefUpdateBudgetMs", st.reliefUpdateBudgetMs)), 0.5f, 16.0f);
+		st.reliefTaskletBudgetMs = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fReliefTaskletBudgetMs", st.reliefTaskletBudgetMs)), 0.5f, 16.0f);
+		st.reliefMaxSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iReliefMaxSeconds", st.reliefMaxSeconds), 5, 3600);
 		st.maxLogParsePerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iMaxLogParsePerSecond", st.maxLogParsePerSecond), 1, 100000);
 
 		auto& r = c.rules;

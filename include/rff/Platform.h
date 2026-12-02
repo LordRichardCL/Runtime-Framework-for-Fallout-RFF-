@@ -129,6 +129,17 @@ namespace rff
 		virtual void CaptureWorldFacts(FactSet& out) = 0;
 	};
 
+	// Adjusts the game's Papyrus time budget (backlog relief, phase 2d). Main thread only.
+	class IVMTuning
+	{
+	public:
+		virtual ~IVMTuning() = default;
+		// Raises the budget to at least these values (never lowers). False + reason if unavailable.
+		virtual bool RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error) = 0;
+		// Puts back the values seen before the first raise. No-op if nothing was raised.
+		virtual void RestorePapyrusBudget() = 0;
+	};
+
 	// Everything the runtime needs from its host.
 	struct PlatformServices
 	{
@@ -136,5 +147,6 @@ namespace rff
 		IMainThreadScheduler* scheduler{ nullptr };
 		IFormResolver* forms{ nullptr };
 		IWorldProvider* world{ nullptr };
+		IVMTuning* vmTuning{ nullptr };  // optional
 	};
 }

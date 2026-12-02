@@ -313,4 +313,61 @@ namespace rff::f4se
 			}
 		}
 	}
+
+	// ===================================================== backlog relief (2d)
+
+	namespace
+	{
+		RE::Setting* FindPapyrusFloat(std::string_view key)
+		{
+			auto* ini = RE::INISettingCollection::GetSingleton();
+			auto* s = ini ? ini->GetSetting(key) : nullptr;
+			return s && s->GetType() == RE::Setting::SETTING_TYPE::kFloat ? s : nullptr;
+		}
+	}
+
+	bool VMTuning::RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error)
+	{
+		if (!_resolved) {
+			_resolved = true;
+			_update = FindPapyrusFloat("fUpdateBudgetMS:Papyrus");
+			_tasklet = FindPapyrusFloat("fExtraTaskletBudgetMS:Papyrus");
+			if (_update) {
+				_origUpdate = _update->GetFloat();
+			}
+			if (_tasklet) {
+				_origTasklet = _tasklet->GetFloat();
+			}
+			log::info("Stabilization: Papyrus budget settings: fUpdateBudgetMS={} fExtraTaskletBudgetMS={}",
+				_update ? std::format("{:.2f}", _origUpdate) : std::string("not found"),
+				_tasklet ? std::format("{:.2f}", _origTasklet) : std::string("not found"));
+		}
+		if (!_update && !_tasklet) {
+			error = "fUpdateBudgetMS:Papyrus / fExtraTaskletBudgetMS:Papyrus not found";
+			return false;
+		}
+		// Never lower what the user configured.
+		if (_update) {
+			_update->SetFloat(std::max(_origUpdate, updateMs));
+		}
+		if (_tasklet) {
+			_tasklet->SetFloat(std::max(_origTasklet, taskletMs));
+		}
+		_raised = true;
+		return true;
+	}
+
+	void VMTuning::RestorePapyrusBudget()
+	{
+		if (!_raised) {
+			return;
+		}
+		if (_update) {
+			_update->SetFloat(_origUpdate);
+		}
+		if (_tasklet) {
+			_tasklet->SetFloat(_origTasklet);
+		}
+		_raised = false;
+	}
 }

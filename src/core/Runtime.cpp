@@ -33,7 +33,9 @@ namespace rff
 		_config(std::move(config)),
 		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended, 512,
 			_config.stabilization.errorFloodPerSecond, IgnoreList(_config.stabilization.ignoreErrorScripts) }),
-		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold })
+		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold }),
+		_relief(BacklogReliefConfig{ ParseCoalesceMode(_config.stabilization.backlogRelief, CoalesceMode::Off), _config.stabilization.reliefUpdateBudgetMs,
+			_config.stabilization.reliefTaskletBudgetMs, std::chrono::seconds(_config.stabilization.reliefMaxSeconds) })
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
 		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);
@@ -140,6 +142,8 @@ namespace rff
 			if (_config.stabilization.enableMonitor) {
 				_storms.Tick(Clock::now());
 				_monitor.Tick(Clock::now());
+				// Stats events may stop while the VM is idle; make sure a boost still ends.
+				ApplyRelief(_relief.Observe(_monitor.Level(), _monitor.Stats().suspended, Clock::now()));
 			}
 			// The profiling report already includes the stabilization section; don't log it twice.
 			const bool profilingNow = _config.general.enableProfiling && ticks % 6 == 0;
@@ -464,9 +468,15 @@ namespace rff
 			r += _hitGate->Report();
 		}
 		if (!_config.stabilization.enableMonitor) {
+			if (_relief.Mode() != CoalesceMode::Off) {
+				r += "Backlog relief: needs bEnablePapyrusMonitor = true (it acts on the monitor's VM load); inactive\n";
+			}
 			return r;
 		}
 		r += _monitor.Report(15);
+		if (_relief.Mode() != CoalesceMode::Off) {
+			r += _relief.Report();
+		}
 		if (_config.stabilization.stormDryRun) {
 			StormDetector::NameFn nameOf;
 			if (_services.forms) {
@@ -488,6 +498,35 @@ namespace rff
 		if (after != before) {
 			log::info("Stabilization: Papyrus VM load {} -> {} ({} suspended stacks)", LoadLevelName(before), LoadLevelName(after), suspended);
 		}
+		ApplyRelief(_relief.Observe(after, suspended, Clock::now()));
+	}
+
+	void Runtime::ApplyRelief(ReliefAction action)
+	{
+		if (action == ReliefAction::None) {
+			return;
+		}
+		if (!_services.vmTuning || !_services.scheduler) {
+			_relief.NoteUnavailable("this platform cannot change the Papyrus budget");
+			return;
+		}
+		// Posted jobs run in order on the main thread, so Boost/Restore stay paired.
+		_services.scheduler->Post([this, action] {
+			const auto& cfg = _relief.Config();
+			if (action == ReliefAction::Boost) {
+				std::string err;
+				if (_services.vmTuning->RaisePapyrusBudget(cfg.updateBudgetMs, cfg.taskletBudgetMs, err)) {
+					log::info("Stabilization: VM backed up ({} suspended stacks); Papyrus budget raised to {:.1f}/{:.1f} ms",
+						_monitor.Stats().suspended, cfg.updateBudgetMs, cfg.taskletBudgetMs);
+				} else {
+					log::warn("Stabilization: backlog relief unavailable ({}); measuring only", err);
+					_relief.NoteUnavailable(err);
+				}
+			} else {
+				_services.vmTuning->RestorePapyrusBudget();
+				log::info("Stabilization: Papyrus budget restored ({} suspended stacks)", _monitor.Stats().suspended);
+			}
+		});
 	}
 
 	void Runtime::OnVMLog(LogSeverity severity, std::string_view message)
