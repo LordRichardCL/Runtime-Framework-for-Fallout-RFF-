@@ -130,6 +130,22 @@ Some error loops are known and accepted: a mod you're working on, a merged or re
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
 
+## Findings from the third in-game session (0.9.0, relief and OnHit in DryRun, Papyrus budget 2.4/2.4 ms)
+
+A new game on 1.10.163, about 46 minutes.
+
+| Measured | Value |
+|---|---|
+| Self-test | 20/20 passed |
+| Backlog episodes (baseline for relief) | 3: at new-game start (14.5 s, peak 1,473), and two later (48.2 s, peak 1,854; 3.1 s, peak 1,459). All reached Critical |
+| Average drain rate at 2.4 ms | **399 stacks/s** (90, 573 and 534 per episode). This is the number an Enforce session must beat |
+| Real stack dumps | 3 (one per burst). RFF reported **58**: see below |
+| OnHit | 8,711 hits, 21% reached Papyrus, 1,303 repeats (one weapon/source made 1,268 of them), all while the VM was Normal. Verdict: little to gain (0.75 repeats/s over the session) |
+| `sIgnoreErrorScripts` | Worked: the settlement manager is marked `[ignored]` and no longer drives the error rate |
+| Event storms | Cloak-style effects from `REPUTATION.esm` and `KARMA.esm`, cast by the player on vanilla actors, about 130–170/s each. Same pattern as before; scripts barely see them |
+
+**Bug found and fixed (0.9.1).** A dump is one header plus one `Dumping stack N:` message per suspended stack (37 in 2 ms here). Each of those messages was counted as a new dump, and each scheduled its own full report: 2,832 of the log's 3,504 lines were duplicate reports. Now the messages within one dump count once, and one report is written per dump.
+
 ## Findings from the second in-game session (0.7.0, coalescing in DryRun)
 
 Same setup as before, about 31 minutes, `sMagicEffectCoalescing = DryRun`.

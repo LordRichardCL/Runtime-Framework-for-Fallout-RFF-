@@ -209,9 +209,12 @@ namespace rff::f4se
 		log::info("Settings: indicator={} selfTestOnLoad={} eventSinks={} pollers={} papyrusDelivery={} trace='{}' ruleTriggers={}",
 			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
 			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
-		log::info("Settings: stabilization monitor={} (feeds backpressure: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} ignoreErrorScripts='{}'",
+		log::info("Settings: stabilization monitor={} (feeds backpressure: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} "
+				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) ignoreErrorScripts='{}'",
 			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.magicEffectCoalescing,
-			config.stabilization.hitCoalescing, config.stabilization.coalesceWhen, config.stabilization.ignoreErrorScripts);
+			config.stabilization.hitCoalescing, config.stabilization.coalesceWhen, config.stabilization.backlogRelief,
+			config.stabilization.reliefUpdateBudgetMs, config.stabilization.reliefTaskletBudgetMs, config.stabilization.reliefMaxSeconds,
+			config.stabilization.ignoreErrorScripts);
 		g_runtime = std::make_unique<Runtime>(std::move(config));
 
 		PlatformServices services;

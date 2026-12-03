@@ -537,8 +537,10 @@ namespace rff
 			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); full report follows in ~3 s",
 				_monitor.Stats().suspended);
 			// Give the VM time to log the dumped stacks, then write the full report.
-			if (_started) {
+			// One report per dump, however many messages it spans.
+			if (_started && !_dumpReportPending.exchange(true)) {
 				_tasks->Schedule(std::chrono::seconds(3), [this](TaskContext&) {
+					_dumpReportPending.store(false);
 					_storms.Tick(Clock::now());
 					const auto report = StabilizationReport();
 					for (auto line : Split(report, '\n')) {

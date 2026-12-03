@@ -1,6 +1,8 @@
 #include "Fakes.h"
 #include "Test.h"
 
+#include <format>
+
 #include <thread>
 
 #include "rff/PapyrusMonitor.h"
@@ -458,4 +460,26 @@ TEST_CASE("Monitor: ignored scripts don't count toward an error flood but are st
 	CHECK(r.find("from ignored scripts") != std::string::npos);
 	CHECK(r.find("[ignored]") != std::string::npos);
 	CHECK(r.find("ERROR FLOOD") == std::string::npos);
+}
+
+TEST_CASE("Monitor (from third in-game session): one dump with many 'Dumping stack N:' lines counts once")
+{
+	PapyrusMonitor m;
+	const auto t = Clock::now();
+	m.OnLog(LogSeverity::Warning, kDumpHeader, t);
+	for (int i = 0; i < 37; ++i) {  // as logged in game: 37 messages within 2 ms
+		const auto line = std::format("Dumping stack {}:\n\t[Ref (D2037783)].workshopnpcscript.OnInit() - \"x.psc\" Line 1", 5000 + i);
+		m.OnLog(LogSeverity::Warning, line, t + std::chrono::microseconds(50 * i));
+	}
+	CHECK_EQ(m.Stats().stackDumps, 1u);
+	CHECK(m.TopScripts(1).at(0).inStackDumps == 37u);
+	// Without a header (only "Dumping stack N:" lines), still one dump.
+	PapyrusMonitor m2;
+	for (int i = 0; i < 10; ++i) {
+		m2.OnLog(LogSeverity::Warning, std::format("Dumping stack {}:", i), t + std::chrono::microseconds(100 * i));
+	}
+	CHECK_EQ(m2.Stats().stackDumps, 1u);
+	// A later, separate dump counts again.
+	m2.OnLog(LogSeverity::Warning, "Dumping stack 99:", t + std::chrono::seconds(60));
+	CHECK_EQ(m2.Stats().stackDumps, 2u);
 }

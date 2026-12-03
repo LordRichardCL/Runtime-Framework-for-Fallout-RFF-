@@ -202,12 +202,17 @@ namespace rff
 		}
 
 		if (IsStackDumpMessage(message)) {
-			++_stats.stackDumps;
-			_stats.lastStackDump = now;
-			_stats.lastDumpMessage = std::string(FirstLine(message).substr(0, 200));
+			// One dump is a header line followed by one "Dumping stack N:" message per
+			// suspended stack (in-game: 37 in 2 ms). Only the first starts a new dump;
+			// the rest belong to it and keep the window open.
+			if (!(_inDump && now <= _dumpUntil)) {
+				++_stats.stackDumps;
+				_stats.lastStackDump = now;
+				_stats.lastDumpMessage = std::string(FirstLine(message).substr(0, 200));
+				_activity = true;
+			}
 			_inDump = true;
 			_dumpUntil = now + kDumpWindow;
-			_activity = true;
 		} else if (_inDump && now > _dumpUntil) {
 			_inDump = false;
 		}

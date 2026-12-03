@@ -207,6 +207,7 @@ namespace rff
 		std::mutex _mainMutex;
 		std::vector<std::function<void()>> _mainJobs;
 		std::atomic<bool> _mainWakePending{ false };
+		std::atomic<bool> _dumpReportPending{ false };
 
 		// Timers: (handle, script) -> timerId -> task id
 		std::mutex _timerMutex;
