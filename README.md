@@ -105,7 +105,7 @@ Measured core overhead (Release build, `rff_bench`, Linux x64; this is the frame
 
 1. Download the **`RuntimeFramework-mod`** artifact from the latest CI run, or build it yourself (below).
 2. Install it alongside F4SE and Address Library.
-3. Load a save. A status label appears in the **top-right of the HUD** (`RFF 0.9.1 | OK | …`, green when healthy). A built-in self-test also runs automatically and reports `N/N passed`.
+3. Load a save. A status label appears in the **top-right of the HUD** (`RFF 0.9.2 | OK | …`, green when healthy). A built-in self-test also runs automatically and reports `N/N passed`.
 
 Every setting, including the indicator's position, colours and contents, is documented in [`config/RuntimeFramework.ini`](config/RuntimeFramework.ini).
 

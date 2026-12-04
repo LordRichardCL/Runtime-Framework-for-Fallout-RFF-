@@ -131,6 +131,10 @@ namespace rff
 			}
 		});
 		_maintenanceTask = _tasks->SchedulePeriodic(std::chrono::seconds(10), [this](TaskContext&) {
+			// The writer flushes on warnings, or on the next line after 5 s. A burst of
+			// info lines followed by silence (a report, then a crash) stayed buffered:
+			// in-game, a crash lost the last 5 minutes. Flush here too.
+			log::Flush();
 			if (const auto n = _results->Expire()) {
 				log::debug("Runtime: expired {} unreleased task results", n);
 			}

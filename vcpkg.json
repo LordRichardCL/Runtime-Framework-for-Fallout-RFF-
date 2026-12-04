@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "runtime-framework",
-  "version-semver": "0.9.1",
+  "version-semver": "0.9.2",
   "description": "Runtime Framework for Fallout 4 (F4SE plugin dependencies; the core needs none)",
   "dependencies": ["rapidcsv", "rsm-mmio", "spdlog"],
   "builtin-baseline": "4cfabe769eaceb209ea37267e8c50c43b86a4a7b"

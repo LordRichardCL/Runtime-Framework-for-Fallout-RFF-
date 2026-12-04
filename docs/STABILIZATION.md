@@ -130,6 +130,14 @@ Some error loops are known and accepted: a mod you're working on, a merged or re
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
 
+## Findings from the fourth in-game session (0.9.1, relief on Enforce)
+
+A save load, about 8 minutes until a crash caused by another mod.
+
+- **No relief data.** The VM never backed up: peak 46 suspended stacks, no dumps, no backlog episodes. This save loaded without the burst a new game produces. The Papyrus log also shows the engine's own `Load screen budget: 2000 ms`: during the load screen the VM already has ample time, so relief can only matter after it.
+- **The log lost its last 5 minutes in the crash.** The writer flushed only when a new line arrived, so the end of a report stayed buffered until the crash. Fixed in 0.9.2: the log is flushed every 10 s as well.
+- **An OnHit error loop.** 3,320 `None: is not a valid OnHit target` errors (95.8% of attributed errors) came from `simsettlementsv2:quests:followermanager.OnHit()`. Each hit it receives re-registers for hit events on about 10 targets, and some are `None`, so every delivered hit costs about 10 errors. OnHit reached Papyrus 1,380 times in 1.8 min, and 49% of those were repeats within 100 ms. This is the first case where OnHit coalescing has a real target, but only while the VM is Normal, so `UnderLoad` doesn't act on it. The compiled script reports its source as `followersscript.psc`, which is worth checking against the Multiplexer's script redirection.
+
 ## Findings from the third in-game session (0.9.0, relief and OnHit in DryRun, Papyrus budget 2.4/2.4 ms)
 
 A new game on 1.10.163, about 46 minutes.
