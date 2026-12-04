@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:  # manual re-run when a push event is lost
 
 jobs:
   core:
