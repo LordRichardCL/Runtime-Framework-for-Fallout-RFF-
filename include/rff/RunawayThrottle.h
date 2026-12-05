@@ -1,0 +1,124 @@
+#pragma once
+// Passive stabilization, phase 2e: rate limits for runaway scripts.
+//
+// A script is "runaway" when it keeps producing Papyrus errors from inside an
+// event handler RFF can gate without hooks (OnHit, OnMagicEffectApply): e.g. an
+// OnHit handler that fails ~10 times per hit. The monitor's parsed stack traces
+// name the receiving script and the handler, so detection is per script.
+//
+// While any script is flagged for an event, deliveries of that event are limited
+// per target (token bucket, default 2/s). Fallout 4's hit / magic-effect
+// registrations are single-shot: an event that is held back does not consume the
+// registration, so the script still gets the next one. Events are spread out,
+// never stopped. Limitation: the engine's registration lists are opaque, so the
+// limit applies per target, not per receiving script; other scripts registered on
+// the same target are spread out too while a runaway is flagged.
+//
+// Thread-safe. See docs/STABILIZATION.md.
+
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "rff/CoalescingGate.h"  // CoalesceMode
+#include "rff/Types.h"
+
+namespace rff
+{
+	enum class GatedEvent : std::uint8_t
+	{
+		Hit,
+		MagicEffect,
+		Count
+	};
+
+	[[nodiscard]] std::string_view GatedEventName(GatedEvent e) noexcept;
+
+	struct RunawayThrottleConfig
+	{
+		CoalesceMode mode{ CoalesceMode::Off };
+		std::uint32_t errorsPerSecond{ 20 };  // parsed handler errors/s from one script
+		Duration sustain{ std::chrono::seconds(10) };  // consecutive seconds at that rate to flag
+		Duration clear{ std::chrono::seconds(30) };    // seconds below it to unflag
+		double perTargetPerSecond{ 2.0 };     // deliveries per target while flagged
+		std::vector<std::string> excludeScripts;  // never flagged; "Prefix*" matches a prefix
+		std::size_t maxTargets{ 8192 };
+	};
+
+	struct RunawayFlag
+	{
+		std::string script;
+		GatedEvent event{ GatedEvent::Hit };
+		TimePoint start{};
+		TimePoint end{};       // last high second, or unflag time once cleared
+		std::uint32_t peakErrorsPerSecond{ 0 };
+		bool active{ true };
+	};
+
+	struct RunawayStats
+	{
+		std::uint64_t flags{ 0 };
+		std::uint64_t considered{ 0 };   // deliverable events seen while a runaway was flagged
+		std::uint64_t limited{ 0 };      // held back (Enforce)
+		std::uint64_t wouldLimit{ 0 };   // DryRun
+	};
+
+	class RunawayThrottle
+	{
+	public:
+		explicit RunawayThrottle(RunawayThrottleConfig cfg = {});
+
+		// From a parsed Papyrus error whose stack contains the handler frame.
+		void OnHandlerError(std::string_view script, GatedEvent event, TimePoint now);
+		// Must the event be delivered? Only ever false in Enforce mode.
+		bool Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now);
+		void Tick(TimePoint now);  // expires flags when errors stop arriving
+
+		[[nodiscard]] CoalesceMode Mode() const noexcept { return _cfg.mode; }
+		[[nodiscard]] bool Active(GatedEvent event, TimePoint now);
+		[[nodiscard]] RunawayStats Stats() const;
+		[[nodiscard]] std::vector<RunawayFlag> Flags() const;  // active and recent
+		[[nodiscard]] std::string Report() const;
+		[[nodiscard]] bool IsExcluded(std::string_view script) const noexcept;
+
+		// From the handler frame of a Papyrus stack (innermost first): which gated
+		// event, and the receiving script. False if no such frame.
+		static bool FindHandler(const std::vector<std::pair<std::string, std::string>>& frames, std::string& script, GatedEvent& event);
+
+	private:
+		struct Track
+		{
+			std::int64_t second{ -1 };      // current one-second bucket
+			std::uint32_t count{ 0 };
+			std::uint32_t consecutiveHigh{ 0 };
+			std::int64_t lastHighSecond{ -1 };
+			std::uint32_t peak{ 0 };
+			bool flagged{ false };
+			std::size_t flagIndex{ 0 };      // into _history while flagged
+		};
+		struct Bucket
+		{
+			double tokens{ 0.0 };
+			TimePoint last{};
+		};
+
+		void Roll(Track& t, const std::string& key, GatedEvent ev, std::int64_t second, TimePoint now);  // caller holds _mutex
+		void ExpireLocked(TimePoint now);
+		std::int64_t SecondOf(TimePoint now);
+
+		RunawayThrottleConfig _cfg;
+		mutable std::mutex _mutex;
+		TimePoint _origin{};
+		TimePoint _lastExpire{};
+		std::map<std::pair<std::string, GatedEvent>, Track> _tracks;  // (lower-case script, event)
+		std::unordered_map<std::uint64_t, Bucket> _buckets;             // (event, target)
+		std::deque<RunawayFlag> _history;
+		std::uint32_t _activeCount[static_cast<std::size_t>(GatedEvent::Count)]{};
+		RunawayStats _stats;
+	};
+}

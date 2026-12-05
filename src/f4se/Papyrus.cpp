@@ -246,7 +246,7 @@ namespace rff::f4se::papyrus
 		Str GetPapyrusReport(std::monostate)
 		{
 			if (!RT().GetConfig().stabilization.enableMonitor && RT().MagicEffectGate().Mode() == CoalesceMode::Off &&
-				RT().HitGate().Mode() == CoalesceMode::Off) {
+				RT().HitGate().Mode() == CoalesceMode::Off && RT().Throttle().Mode() == CoalesceMode::Off) {
 				return Str("Papyrus monitor and coalescing are off: see [Stabilization] in RuntimeFramework.ini");
 			}
 			const auto report = RT().StabilizationReport();

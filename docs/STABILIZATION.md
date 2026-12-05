@@ -124,6 +124,21 @@ Backlog relief (DryRun, Papyrus budget raised to 4.0/4.0 ms while Elevated or Cr
 
 The numbers above illustrate the format; they're not measured data. Run one session on `DryRun` and one on `Enforce`, loading the same save. If the drain rate on Enforce is clearly higher, relief works; if it's the same, the engine caches the setting and relief can stay Off.
 
+## Phase 2e: rate limits for runaway scripts (implemented, opt-in)
+
+The in-game data showed what actually costs VM time on a big modlist: not event storms, but **scripts failing in a loop**. One example: an `OnHit` handler re-registered for hits on about 10 targets each time it ran, some of them `None`, so every delivered hit cost about 10 Papyrus errors (thousands per session).
+
+**Detection is per script.** When an error's stack contains an `OnHit` or `OnMagicEffectApply` frame, the error is charged to that frame's script, which is the event's receiver. A script is **flagged** after `iRunawayErrorsPerSecond` (default 20) errors per second from its handler for `iRunawaySustainSeconds` (10) seconds in a row. It's unflagged after `iRunawayClearSeconds` (30) seconds below that. Flags and unflags are logged.
+
+**While a script is flagged,** deliveries of that event are limited to `fRunawayTargetRate` (2) per second **per target**, through the same `CombatEventHandler` proxy coalescing uses. These registrations are single-shot, so a held-back event doesn't use up the registration and the script receives the next one: events are spread out, never stopped. Damage and effects are unchanged. Special hits (power, sneak, bash, blocked, killing blows) always pass.
+
+| | |
+|---|---|
+| Precision | The script is identified exactly. The *limit*, though, applies per target: the engine's registration lists are opaque in CommonLibF4, so RFF can't deliver to one receiver and not another. Other scripts registered on the same target are spread out too, but only while a runaway is flagged |
+| Opt-outs | `sRunawayExcludeScripts` (never flagged). `sIgnoreErrorScripts` doesn't exclude anything from this; it only hides a script from the error rate |
+| Measured first | `DryRun` flags and reports how many deliveries it would hold back, but holds none |
+| Where it can't help | Error loops not driven by these two events (e.g. a timer or a quest loop) are reported, not throttled |
+
 ## Known error loops (`sIgnoreErrorScripts`)
 
 Some error loops are known and accepted: a mod you're working on, a merged or redirected setup. They kept the indicator on `ERROR FLOOD` and buried everything else. `sIgnoreErrorScripts` takes a comma list of script names (a trailing `*` matches a prefix). Those scripts are still counted and listed in the report, marked `[ignored]`, but they don't count toward the error rate or the flood state.
@@ -194,7 +209,7 @@ Same setup as before, about 31 minutes, `sMagicEffectCoalescing = DryRun`.
 Each part will be a separate INI switch, off by default, and tested against Buffout 4, MCM and common script-heavy mods.
 
 1. **Event storm damping for the remaining vanilla events.** `OnMagicEffectApply` and `OnHit` are done (above), without hooks. `OnItemAdded`/`OnItemRemoved` go through a different path (inventory event filters per script), and the rest would need the VM's event dispatch (`SendEvent`) hooked through Address Library IDs for both runtimes.
-2. **Per-script rate limits for flagged scripts.** Scripts the monitor identifies as runaway (sustained error spam, repeated presence in dumped stacks) get their *event deliveries* rate-limited. They're never stopped; their events are only spread out.
+2. **Per-script rate limits for flagged scripts.** Done for `OnHit` and `OnMagicEffectApply` (phase 2e, above). Other events would need the VM's dispatch hooked.
 3. **Dump prevention.** The first step, backlog relief, is done (above). Coalescing can already restrict itself to loaded periods (`sCoalesceWhen = UnderLoad`). Deferring events until the backlog drains would come next, if the relief data shows it's needed.
 4. **Reporting first.** Before any of the above acts in a session, it will log what it *would* have done (a "dry run" mode). That way the benefit and the risk are visible on a real modlist before anything changes.
 

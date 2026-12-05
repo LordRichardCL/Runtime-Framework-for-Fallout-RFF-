@@ -1,0 +1,158 @@
+#include "Fakes.h"
+#include "Test.h"
+
+#include <format>
+
+#include "rff/PapyrusMonitor.h"
+#include "rff/Runtime.h"
+#include "rff/RunawayThrottle.h"
+
+using namespace rff;
+using namespace rfftest;
+using namespace std::chrono_literals;
+
+namespace
+{
+	RunawayThrottle Throttle(CoalesceMode m, std::vector<std::string> exclude = {})
+	{
+		RunawayThrottleConfig c;
+		c.mode = m;
+		c.errorsPerSecond = 20;
+		c.sustain = 10s;
+		c.clear = 30s;
+		c.perTargetPerSecond = 2.0;
+		c.excludeScripts = std::move(exclude);
+		return RunawayThrottle(c);
+	}
+
+	// N errors per second from `script`'s OnHit handler for `seconds`, starting at t.
+	void Loop(RunawayThrottle& r, std::string_view script, int perSecond, int seconds, TimePoint t)
+	{
+		for (int s = 0; s < seconds; ++s) {
+			for (int i = 0; i < perSecond; ++i) {
+				r.OnHandlerError(script, GatedEvent::Hit, t + std::chrono::seconds(s) + std::chrono::milliseconds(i * 1000 / perSecond));
+			}
+		}
+	}
+
+	// The in-game error (fourth/fifth sessions): native frame first, then the OnHit handler.
+	constexpr std::string_view kSS2Error =
+		"error: None: is not a valid OnHit target.\nstack:\n"
+		"\t[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - \"<native>\" Line ?\n"
+		"\t[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - \"followersscript.psc\" Line 180";
+}
+
+TEST_CASE("Throttle: handler frame is found below a native frame and names the receiving script")
+{
+	std::string script;
+	GatedEvent ev{};
+	CHECK(RunawayThrottle::FindHandler(PapyrusMonitor::ParseStackFrames(kSS2Error), script, ev));
+	CHECK(script == "simsettlementsv2:quests:followermanager");
+	CHECK(ev == GatedEvent::Hit);
+	CHECK(!RunawayThrottle::FindHandler(PapyrusMonitor::ParseStackFrames(
+		"error: x\nstack:\n\t[Q (01000001)].MyMod:Quest.OnTimer() - \"a.psc\" Line 1"), script, ev));
+	CHECK(RunawayThrottle::FindHandler(PapyrusMonitor::ParseStackFrames(
+		"error: x\nstack:\n\t[Ref (01000002)].MyMod:Fx.OnMagicEffectApply() - \"a.psc\" Line 3"), script, ev));
+	CHECK(ev == GatedEvent::MagicEffect);
+}
+
+TEST_CASE("Throttle: flags only after sustained errors, then limits deliveries per target")
+{
+	auto r = Throttle(CoalesceMode::Enforce);
+	const auto t = Clock::now();
+	Loop(r, "SS2:FollowerManager", 30, 5, t);  // 5 s: not yet
+	CHECK(!r.Active(GatedEvent::Hit, t + 5s));
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t + 5s));
+	Loop(r, "SS2:FollowerManager", 30, 7, t + 5s);  // 12 s total, >= 10 consecutive closed seconds
+	const auto now = t + 12s;
+	CHECK(r.Active(GatedEvent::Hit, now));
+	CHECK(!r.Active(GatedEvent::MagicEffect, now));  // other event untouched
+	// Burst of hits on one target: 2 pass (burst), the rest held back until tokens refill.
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, now));
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, now + 1ms));
+	CHECK(!r.Admit(GatedEvent::Hit, 0xA1, true, now + 2ms));
+	CHECK(r.Admit(GatedEvent::Hit, 0xA2, true, now + 3ms));       // other target has its own budget
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, now + 600ms));     // refilled at 2/s
+	CHECK(r.Admit(GatedEvent::Hit, 0xA3, false, now + 601ms));    // not deliverable: never limited
+	const auto s = r.Stats();
+	CHECK_EQ(s.flags, 1u);
+	CHECK_EQ(s.limited, 1u);
+	const auto rep = r.Report();
+	CHECK(rep.find("ss2:followermanager") != std::string::npos);
+	CHECK(rep.find("[active]") != std::string::npos);
+	CHECK(rep.find("held back (each script still got the next one)") != std::string::npos);
+}
+
+TEST_CASE("Throttle: a dip below the rate restarts the count; quiet clears the flag")
+{
+	auto r = Throttle(CoalesceMode::Enforce);
+	const auto t = Clock::now();
+	Loop(r, "A", 30, 6, t);
+	Loop(r, "A", 5, 1, t + 6s);   // one low second
+	Loop(r, "A", 30, 6, t + 7s);  // 6 more: never 10 in a row
+	CHECK(!r.Active(GatedEvent::Hit, t + 13s));
+	Loop(r, "A", 30, 11, t + 13s);
+	CHECK(r.Active(GatedEvent::Hit, t + 24s));
+	// Stops erroring: still flagged before the clear time, cleared after it.
+	CHECK(r.Active(GatedEvent::Hit, t + 40s));
+	r.Tick(t + 60s);
+	CHECK(!r.Active(GatedEvent::Hit, t + 60s));
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t + 60s));
+	CHECK(r.Report().find("[active]") == std::string::npos);
+}
+
+TEST_CASE("Throttle: DryRun never holds back; excluded scripts are never flagged; Off does nothing")
+{
+	auto d = Throttle(CoalesceMode::DryRun);
+	const auto t = Clock::now();
+	Loop(d, "A", 30, 12, t);
+	for (int i = 0; i < 10; ++i) {
+		CHECK(d.Admit(GatedEvent::Hit, 0xA1, true, t + 12s + std::chrono::milliseconds(i)));
+	}
+	CHECK_EQ(d.Stats().wouldLimit, 8u);
+	CHECK(d.Report().find("8 would be held back") != std::string::npos);
+
+	auto e = Throttle(CoalesceMode::Enforce, { "SimSettlementsV2:*" });
+	Loop(e, "simsettlementsv2:quests:followermanager", 50, 15, t);
+	CHECK(!e.Active(GatedEvent::Hit, t + 15s));
+
+	auto off = Throttle(CoalesceMode::Off);
+	Loop(off, "A", 50, 15, t);
+	CHECK(!off.Active(GatedEvent::Hit, t + 15s));
+	CHECK_EQ(off.Stats().flags, 0u);
+}
+
+TEST_CASE("Throttle: runtime learns from the VM error log (the in-game SS2 OnHit loop)")
+{
+	CHECK(Config{}.stabilization.runawayThrottle == "Off");
+	const auto c = Config::FromIni(IniDocument::Parse(R"(
+[Stabilization]
+bEnablePapyrusMonitor = true
+sRunawayThrottle = Enforce
+iRunawayErrorsPerSecond = 15
+iRunawaySustainSeconds = 1
+fRunawayTargetRate = 1.5
+)"));
+	CHECK_EQ(c.stabilization.runawayErrorsPerSecond, 15u);
+	CHECK(c.stabilization.runawayTargetRate == 1.5f);
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	FakeWorld world;
+	auto cfg = c;
+	cfg.rules.autoLoad = false;
+	Runtime rt(cfg);
+	rt.Initialize({ &sink, &sched, &forms, &world });
+	auto& th = rt.Throttle();
+	CHECK(th.Mode() == CoalesceMode::Enforce);
+	// Real wall clock: ~20 errors spread over ~2.1 s so at least one full second is high.
+	const auto start = Clock::now();
+	while (Clock::now() - start < 2100ms) {
+		for (int i = 0; i < 20; ++i) {
+			rt.OnVMLog(LogSeverity::Error, kSS2Error);
+		}
+		std::this_thread::sleep_for(50ms);
+	}
+	CHECK(th.Active(GatedEvent::Hit, Clock::now()));
+	CHECK(rt.StabilizationReport().find("Runaway throttle (Enforce") != std::string::npos);
+}

@@ -85,6 +85,7 @@ namespace rff::f4se
 		{
 			using Event = RE::TESMagicEffectApplyEvent;
 			static constexpr const char* kName = "OnMagicEffectApply";
+			static constexpr GatedEvent kGated = GatedEvent::MagicEffect;
 			static CoalescingGate& Gate() { return GetRuntime().MagicEffectGate(); }
 			static bool Special(const Event&) { return false; }
 			static FormID Target(const Event& e) { return IdOf(e.target.get()); }
@@ -100,6 +101,7 @@ namespace rff::f4se
 		{
 			using Event = RE::TESHitEvent;
 			static constexpr const char* kName = "OnHit";
+			static constexpr GatedEvent kGated = GatedEvent::Hit;
 			static CoalescingGate& Gate() { return GetRuntime().HitGate(); }
 			// Power, sneak and bash attacks and blocked hits are reported to scripts
 			// as distinct facts (OnHit's flags); never merge them into another hit.
@@ -132,9 +134,15 @@ namespace rff::f4se
 							gate.Bypass();
 						} else {
 							auto& rt = GetRuntime();
+							const auto now = Clock::now();
 							const bool deliverable = Traits::Deliverable(*handler, e);
-							if (!gate.Admit(Traits::Target(e), Traits::Middle(e), Traits::Actor(e), deliverable, Clock::now(), rt.VMUnderLoad())) {
+							if (!gate.Admit(Traits::Target(e), Traits::Middle(e), Traits::Actor(e), deliverable, now, rt.VMUnderLoad())) {
 								return Control::kContinue;  // coalesced repeat: other sinks still run
+							}
+							// Phase 2e: while a runaway script is flagged for this event,
+							// spread deliveries out per target (registration stays: the next one arrives).
+							if (!rt.Throttle().Admit(Traits::kGated, Traits::Target(e), deliverable, now)) {
+								return Control::kContinue;
 							}
 						}
 					}
@@ -157,7 +165,8 @@ namespace rff::f4se
 				return;
 			}
 			const auto mode = Traits::Gate().Mode();
-			if (mode == CoalesceMode::Off) {
+			const bool throttle = GetRuntime().Throttle().Mode() != CoalesceMode::Off;
+			if (mode == CoalesceMode::Off && !throttle) {
 				return;
 			}
 			auto* source = Event::GetEventSource();
@@ -188,9 +197,9 @@ namespace rff::f4se
 			}
 			started = true;
 			const auto& gate = Traits::Gate();
-			log::info("Coalescing: {} coalescing active in {} mode ({} ms window, {}){}", Traits::kName, CoalesceModeName(mode),
+			log::info("Coalescing: {} proxy installed; coalescing {} ({} ms window, {}){}; runaway throttle {}", Traits::kName, CoalesceModeName(mode),
 				GetRuntime().GetConfig().stabilization.coalesceWindowMs, gate.OnlyUnderLoad() ? "only while the VM is under load" : "always",
-				mode == CoalesceMode::DryRun ? " - measuring only, nothing suppressed" : "");
+				mode == CoalesceMode::DryRun ? " - measuring only" : "", CoalesceModeName(GetRuntime().Throttle().Mode()));
 		}
 	}
 

@@ -201,6 +201,12 @@ namespace rff
 		st.reliefUpdateBudgetMs = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fReliefUpdateBudgetMs", st.reliefUpdateBudgetMs)), 0.5f, 16.0f);
 		st.reliefTaskletBudgetMs = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fReliefTaskletBudgetMs", st.reliefTaskletBudgetMs)), 0.5f, 16.0f);
 		st.reliefMaxSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iReliefMaxSeconds", st.reliefMaxSeconds), 5, 3600);
+		st.runawayThrottle = std::string(Trim(ini.GetString("Stabilization", "sRunawayThrottle", st.runawayThrottle)));
+		st.runawayErrorsPerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawayErrorsPerSecond", st.runawayErrorsPerSecond), 1, 100000);
+		st.runawaySustainSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawaySustainSeconds", st.runawaySustainSeconds), 1, 3600);
+		st.runawayClearSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawayClearSeconds", st.runawayClearSeconds), 1, 3600);
+		st.runawayTargetRate = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fRunawayTargetRate", st.runawayTargetRate)), 0.1f, 100.0f);
+		st.runawayExcludeScripts = std::string(Trim(ini.GetString("Stabilization", "sRunawayExcludeScripts", st.runawayExcludeScripts)));
 		st.maxLogParsePerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iMaxLogParsePerSecond", st.maxLogParsePerSecond), 1, 100000);
 
 		auto& r = c.rules;

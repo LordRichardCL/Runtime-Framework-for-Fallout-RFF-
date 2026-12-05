@@ -35,7 +35,11 @@ namespace rff
 			_config.stabilization.errorFloodPerSecond, IgnoreList(_config.stabilization.ignoreErrorScripts) }),
 		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold }),
 		_relief(BacklogReliefConfig{ ParseCoalesceMode(_config.stabilization.backlogRelief, CoalesceMode::Off), _config.stabilization.reliefUpdateBudgetMs,
-			_config.stabilization.reliefTaskletBudgetMs, std::chrono::seconds(_config.stabilization.reliefMaxSeconds) })
+			_config.stabilization.reliefTaskletBudgetMs, std::chrono::seconds(_config.stabilization.reliefMaxSeconds) }),
+		_throttle(RunawayThrottleConfig{ ParseCoalesceMode(_config.stabilization.runawayThrottle, CoalesceMode::Off),
+			_config.stabilization.runawayErrorsPerSecond, std::chrono::seconds(_config.stabilization.runawaySustainSeconds),
+			std::chrono::seconds(_config.stabilization.runawayClearSeconds), _config.stabilization.runawayTargetRate,
+			IgnoreList(_config.stabilization.runawayExcludeScripts) })
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
 		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);
@@ -148,6 +152,7 @@ namespace rff
 				_monitor.Tick(Clock::now());
 				// Stats events may stop while the VM is idle; make sure a boost still ends.
 				ApplyRelief(_relief.Observe(_monitor.Level(), _monitor.Stats().suspended, Clock::now()));
+				_throttle.Tick(Clock::now());
 			}
 			// The profiling report already includes the stabilization section; don't log it twice.
 			const bool profilingNow = _config.general.enableProfiling && ticks % 6 == 0;
@@ -472,6 +477,9 @@ namespace rff
 			r += _hitGate->Report();
 		}
 		if (!_config.stabilization.enableMonitor) {
+			if (_throttle.Mode() != CoalesceMode::Off) {
+				r += "Runaway throttle: needs bEnablePapyrusMonitor = true (it learns from the VM's error log); inactive\n";
+			}
 			if (_relief.Mode() != CoalesceMode::Off) {
 				r += "Backlog relief: needs bEnablePapyrusMonitor = true (it acts on the monitor's VM load); inactive\n";
 			}
@@ -480,6 +488,9 @@ namespace rff
 		r += _monitor.Report(15);
 		if (_relief.Mode() != CoalesceMode::Off) {
 			r += _relief.Report();
+		}
+		if (_throttle.Mode() != CoalesceMode::Off) {
+			r += _throttle.Report();
 		}
 		if (_config.stabilization.stormDryRun) {
 			StormDetector::NameFn nameOf;
@@ -536,7 +547,17 @@ namespace rff
 	void Runtime::OnVMLog(LogSeverity severity, std::string_view message)
 	{
 		const auto dumps = _monitor.Stats().stackDumps;
-		_monitor.OnLog(severity, message, Clock::now());
+		const auto now = Clock::now();
+		_monitor.OnLog(severity, message, now);
+		// Phase 2e: errors raised inside an OnHit / OnMagicEffectApply handler feed
+		// runaway detection, attributed to the handler's script.
+		if (_throttle.Mode() != CoalesceMode::Off && !message.empty() && (severity == LogSeverity::Error || severity == LogSeverity::Fatal)) {
+			std::string script;
+			GatedEvent ev{};
+			if (RunawayThrottle::FindHandler(PapyrusMonitor::ParseStackFrames(message), script, ev)) {
+				_throttle.OnHandlerError(script, ev, now);
+			}
+		}
 		if (_monitor.Stats().stackDumps != dumps) {
 			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); full report follows in ~3 s",
 				_monitor.Stats().suspended);
