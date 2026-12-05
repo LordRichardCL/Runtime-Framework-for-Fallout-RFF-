@@ -57,7 +57,11 @@ namespace rff
 		TimePoint start{};
 		TimePoint end{};       // last high second, or unflag time once cleared
 		std::uint32_t peakErrorsPerSecond{ 0 };
+		std::uint64_t errorsWhileFlagged{ 0 };  // handler errors from flag to unflag
+		TimePoint lastError{};
 		bool active{ true };
+		// Average handler errors/s while flagged: the number to compare DryRun vs Enforce.
+		[[nodiscard]] double ErrorsPerSecond(TimePoint now) const;
 	};
 
 	struct RunawayStats
@@ -84,6 +88,8 @@ namespace rff
 		[[nodiscard]] RunawayStats Stats() const;
 		[[nodiscard]] std::vector<RunawayFlag> Flags() const;  // active and recent
 		[[nodiscard]] std::string Report() const;
+		// Scripts flagged right now (no expiry check; for the indicator).
+		[[nodiscard]] std::uint32_t ActiveCount() const;
 		[[nodiscard]] bool IsExcluded(std::string_view script) const noexcept;
 
 		// From the handler frame of a Papyrus stack (innermost first): which gated

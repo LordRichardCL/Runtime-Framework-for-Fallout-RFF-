@@ -73,6 +73,12 @@ namespace rff
 				s.text += vm.errorsPerSecond >= 1000 ? std::format(" err {:.1f}k/s", vm.errorsPerSecond / 1000.0)
 				                                     : std::format(" err {}/s", vm.errorsPerSecond);
 			}
+			if (rt.Throttle().Mode() != CoalesceMode::Off) {
+				if (const auto n = rt.Throttle().ActiveCount(); n > 0) {
+					// "runaway 1" (DryRun: flagged, measuring) / "throttling 1" (Enforce: limiting)
+					s.text += std::format(" {} {}", rt.Throttle().Mode() == CoalesceMode::Enforce ? "throttling" : "runaway", n);
+				}
+			}
 			if (rt.Relief().Mode() == CoalesceMode::Enforce && rt.Relief().Boosted()) {
 				s.text += " +budget";  // backlog relief is giving the VM extra time
 			}

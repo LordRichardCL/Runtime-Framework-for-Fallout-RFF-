@@ -13,6 +13,23 @@ namespace rff
 		double Secs(Duration d) { return std::chrono::duration<double>(d).count(); }
 	}
 
+	double RunawayFlag::ErrorsPerSecond(TimePoint now) const
+	{
+		const auto until = active ? now : end;
+		const double s = Secs(until - start);
+		return s >= 1.0 ? static_cast<double>(errorsWhileFlagged) / s : 0.0;
+	}
+
+	std::uint32_t RunawayThrottle::ActiveCount() const
+	{
+		std::lock_guard lock(_mutex);
+		std::uint32_t n = 0;
+		for (auto c : _activeCount) {
+			n += c;
+		}
+		return n;
+	}
+
 	std::string_view GatedEventName(GatedEvent e) noexcept
 	{
 		switch (e) {
@@ -126,6 +143,10 @@ namespace rff
 		auto& t = _tracks[{ key, event }];
 		Roll(t, key, event, second, now);
 		++t.count;
+		if (t.flagged && t.flagIndex < _history.size()) {
+			++_history[t.flagIndex].errorsWhileFlagged;
+			_history[t.flagIndex].lastError = now;
+		}
 	}
 
 	void RunawayThrottle::ExpireLocked(TimePoint now)
@@ -139,8 +160,10 @@ namespace rff
 				t.consecutiveHigh = 0;
 				--_activeCount[static_cast<std::size_t>(k.second)];
 				if (t.flagIndex < _history.size()) {
-					_history[t.flagIndex].active = false;
-					_history[t.flagIndex].end = now;
+					auto& f = _history[t.flagIndex];
+					f.active = false;
+					// End at the last error, so the quiet wait before unflagging doesn't dilute the rate.
+					f.end = f.lastError > f.start ? f.lastError : now;
 				}
 				log::info("Stabilization: runaway script {} quiet for {} s; {} deliveries back to normal", k.first, clear, GatedEventName(k.second));
 			}
@@ -222,6 +245,7 @@ namespace rff
 	std::string RunawayThrottle::Report() const
 	{
 		std::lock_guard lock(_mutex);
+		const auto now = Clock::now();
 		const bool enforce = _cfg.mode == CoalesceMode::Enforce;
 		std::string r = std::format("Runaway throttle ({}, flag at {} handler errors/s for {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
 			CoalesceModeName(_cfg.mode), _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
@@ -232,9 +256,12 @@ namespace rff
 		r += std::format("{} flagged; {} deliveries while flagged, {} {}\n", _stats.flags, _stats.considered, enforce ? _stats.limited : _stats.wouldLimit,
 			enforce ? "held back (each script still got the next one)" : "would be held back");
 		for (const auto& f : _history) {
-			r += std::format("  {:<45} {:<18} peak {:>4} errors/s, flagged {:.0f} s{}\n", f.script, GatedEventName(f.event), f.peakErrorsPerSecond,
-				Secs(f.end - f.start), f.active ? " [active]" : "");
+			const auto until = f.active ? now : f.end;
+			r += std::format("  {:<45} {:<18} flagged {:.0f} s, peak {} errors/s, avg {:.1f} errors/s while flagged ({} errors){}\n", f.script,
+				GatedEventName(f.event), Secs(until - f.start), f.peakErrorsPerSecond, f.ErrorsPerSecond(now), f.errorsWhileFlagged,
+				f.active ? " [active]" : "");
 		}
+		r += std::format("  compare 'avg errors/s while flagged' between a DryRun and an Enforce session: lower on Enforce = the throttle helps\n");
 		return r;
 	}
 }

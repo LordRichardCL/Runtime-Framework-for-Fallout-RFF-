@@ -6,6 +6,7 @@
 #include "rff/PapyrusMonitor.h"
 #include "rff/Runtime.h"
 #include "rff/RunawayThrottle.h"
+#include "rff/Status.h"
 
 using namespace rff;
 using namespace rfftest;
@@ -155,4 +156,49 @@ fRunawayTargetRate = 1.5
 	}
 	CHECK(th.Active(GatedEvent::Hit, Clock::now()));
 	CHECK(rt.StabilizationReport().find("Runaway throttle (Enforce") != std::string::npos);
+}
+
+TEST_CASE("Throttle: report gives avg errors/s while flagged (the DryRun vs Enforce number)")
+{
+	auto r = Throttle(CoalesceMode::Enforce);
+	const auto t = Clock::now();
+	Loop(r, "A", 30, 12, t);       // flagged at ~11 s
+	Loop(r, "A", 10, 20, t + 12s); // throttled: 10/s for 20 s while flagged
+	CHECK_EQ(r.ActiveCount(), 1u);
+	r.Tick(t + 70s);               // quiet: unflagged
+	CHECK_EQ(r.ActiveCount(), 0u);
+	const auto f = r.Flags().at(0);
+	CHECK(!f.active);
+	CHECK(f.errorsWhileFlagged >= 200u);
+	const double rate = f.ErrorsPerSecond(t + 70s);
+	CHECK(rate > 9.0 && rate < 16.0);  // ~10/s, not diluted by the 30 s quiet wait
+	CHECK(r.Report().find("avg ") != std::string::npos);
+}
+
+TEST_CASE("Status: indicator shows a flagged runaway")
+{
+	const auto c = Config::FromIni(IniDocument::Parse(R"(
+[Stabilization]
+bEnablePapyrusMonitor = true
+sRunawayThrottle = Enforce
+iRunawaySustainSeconds = 1
+)"));
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	FakeWorld world;
+	auto cfg = c;
+	cfg.rules.autoLoad = false;
+	Runtime rt(cfg);
+	rt.Initialize({ &sink, &sched, &forms, &world });
+	rt.OnVMStats(5, 10, 0, 0);
+	const auto t = Clock::now();
+	for (int s = 0; s < 3; ++s) {
+		for (int i = 0; i < 25; ++i) {
+			rt.Throttle().OnHandlerError("A", GatedEvent::Hit, t + std::chrono::seconds(s) + std::chrono::milliseconds(i * 30));
+		}
+	}
+	rt.Throttle().OnHandlerError("A", GatedEvent::Hit, t + 3s);
+	StatusTracker st(cfg.indicator);
+	CHECK(st.Update(rt, Clock::now()).text.find("throttling 1") != std::string::npos);
 }
