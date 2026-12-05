@@ -42,7 +42,7 @@ namespace rff
 		}
 	}
 
-	RunawayThrottle::RunawayThrottle(RunawayThrottleConfig cfg) : _cfg(std::move(cfg))
+	RunawayThrottle::RunawayThrottle(RunawayThrottleConfig cfg) : _cfg(std::move(cfg)), _mode(_cfg.mode)
 	{
 		_cfg.errorsPerSecond = std::max<std::uint32_t>(_cfg.errorsPerSecond, 1);
 		_cfg.perTargetPerSecond = std::max(_cfg.perTargetPerSecond, 0.1);
@@ -91,8 +91,12 @@ namespace rff
 
 	void RunawayThrottle::Roll(Track& t, const std::string& key, GatedEvent ev, std::int64_t second, TimePoint now)
 	{
-		if (t.second == second) {
-			return;
+		if (second <= t.second) {
+			return;  // same second, or an older timestamp from another thread: nothing to close
+		}
+		// Time spent flagged, charged to the mode in force (covers quiet gaps too).
+		if (t.flagged && t.second >= 0) {
+			_byMode[static_cast<std::size_t>(Mode())].flaggedSeconds += second - t.second;
 		}
 		// Close the finished second.
 		if (t.second >= 0) {
@@ -118,7 +122,7 @@ namespace rff
 				t.flagIndex = _history.size() - 1;
 				log::warn("Stabilization: runaway script {} ({} errors/s from its {} handler for {} s); {} deliveries limited to {:.1f}/s per target{}",
 					key, t.count, GatedEventName(ev), t.consecutiveHigh, GatedEventName(ev), _cfg.perTargetPerSecond,
-					_cfg.mode == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "");
+					Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "");
 			}
 			if (t.flagged && t.flagIndex < _history.size()) {
 				auto& f = _history[t.flagIndex];
@@ -134,7 +138,7 @@ namespace rff
 
 	void RunawayThrottle::OnHandlerError(std::string_view script, GatedEvent event, TimePoint now)
 	{
-		if (_cfg.mode == CoalesceMode::Off || IsExcluded(script)) {
+		if (Mode() == CoalesceMode::Off || IsExcluded(script)) {
 			return;
 		}
 		std::lock_guard lock(_mutex);
@@ -143,6 +147,9 @@ namespace rff
 		auto& t = _tracks[{ key, event }];
 		Roll(t, key, event, second, now);
 		++t.count;
+		if (t.flagged) {
+			++_byMode[static_cast<std::size_t>(Mode())].errors;
+		}
 		if (t.flagged && t.flagIndex < _history.size()) {
 			++_history[t.flagIndex].errorsWhileFlagged;
 			_history[t.flagIndex].lastError = now;
@@ -173,7 +180,7 @@ namespace rff
 
 	void RunawayThrottle::Tick(TimePoint now)
 	{
-		if (_cfg.mode == CoalesceMode::Off) {
+		if (Mode() == CoalesceMode::Off) {
 			return;
 		}
 		std::lock_guard lock(_mutex);
@@ -182,7 +189,7 @@ namespace rff
 
 	bool RunawayThrottle::Active(GatedEvent event, TimePoint now)
 	{
-		if (_cfg.mode == CoalesceMode::Off) {
+		if (Mode() == CoalesceMode::Off) {
 			return false;
 		}
 		std::lock_guard lock(_mutex);
@@ -192,7 +199,7 @@ namespace rff
 
 	bool RunawayThrottle::Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now)
 	{
-		if (_cfg.mode == CoalesceMode::Off || !deliverable) {
+		if (Mode() == CoalesceMode::Off || !deliverable) {
 			return true;
 		}
 		std::lock_guard lock(_mutex);
@@ -222,11 +229,36 @@ namespace rff
 			b.tokens -= 1.0;
 			return true;
 		}
-		if (_cfg.mode == CoalesceMode::Enforce) {
+		if (Mode() == CoalesceMode::Enforce) {
 			++_stats.limited;
 			return false;
 		}
 		++_stats.wouldLimit;
+		return true;
+	}
+
+	bool RunawayThrottle::SetMode(CoalesceMode mode, std::string& message, TimePoint now)
+	{
+		const auto current = Mode();
+		if (current == CoalesceMode::Off) {
+			message = "Runaway throttle is Off in RuntimeFramework.ini; set sRunawayThrottle = DryRun or Enforce and restart the game";
+			return false;
+		}
+		if (mode == CoalesceMode::Off) {
+			message = "Use DryRun to stop limiting; Off needs a restart";
+			return false;
+		}
+		{
+			std::lock_guard lock(_mutex);
+			// Close every flagged script's current second under the old mode first.
+			const auto second = SecondOf(now);
+			for (auto& [k, t] : _tracks) {
+				Roll(t, k.first, k.second, second, now);
+			}
+			_mode.store(mode, std::memory_order_relaxed);
+		}
+		message = std::format("Runaway throttle: {} -> {}", CoalesceModeName(current), CoalesceModeName(mode));
+		log::info("Stabilization: {}", message);
 		return true;
 	}
 
@@ -246,9 +278,9 @@ namespace rff
 	{
 		std::lock_guard lock(_mutex);
 		const auto now = Clock::now();
-		const bool enforce = _cfg.mode == CoalesceMode::Enforce;
+		const bool enforce = Mode() == CoalesceMode::Enforce;
 		std::string r = std::format("Runaway throttle ({}, flag at {} handler errors/s for {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
-			CoalesceModeName(_cfg.mode), _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
+			CoalesceModeName(Mode()), _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
 			return r;
@@ -261,7 +293,18 @@ namespace rff
 				GatedEventName(f.event), Secs(until - f.start), f.peakErrorsPerSecond, f.ErrorsPerSecond(now), f.errorsWhileFlagged,
 				f.active ? " [active]" : "");
 		}
-		r += std::format("  compare 'avg errors/s while flagged' between a DryRun and an Enforce session: lower on Enforce = the throttle helps\n");
+		// Same-session A/B (mode switched from the console): errors/s while flagged, per mode.
+		std::string byMode;
+		for (const auto m : { CoalesceMode::DryRun, CoalesceMode::Enforce }) {
+			const auto& b = _byMode[static_cast<std::size_t>(m)];
+			if (b.flaggedSeconds > 0) {
+				byMode += std::format("{}{} {:.1f} errors/s over {} s", byMode.empty() ? "" : " | ", CoalesceModeName(m),
+					static_cast<double>(b.errors) / static_cast<double>(b.flaggedSeconds), b.flaggedSeconds);
+			}
+		}
+		if (!byMode.empty()) {
+			r += std::format("  while flagged, by mode: {}  (lower on Enforce = the throttle helps)\n", byMode);
+		}
 		return r;
 	}
 }

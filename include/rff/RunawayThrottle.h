@@ -17,6 +17,8 @@
 // Thread-safe. See docs/STABILIZATION.md.
 
 #include <cstdint>
+#include <array>
+#include <atomic>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -83,7 +85,10 @@ namespace rff
 		bool Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now);
 		void Tick(TimePoint now);  // expires flags when errors stop arriving
 
-		[[nodiscard]] CoalesceMode Mode() const noexcept { return _cfg.mode; }
+		[[nodiscard]] CoalesceMode Mode() const noexcept { return _mode.load(std::memory_order_relaxed); }
+		// Switch between DryRun and Enforce at runtime (console A/B test in one session).
+		// Not possible from or to Off: detection and the event proxies are set up at startup.
+		bool SetMode(CoalesceMode mode, std::string& message, TimePoint now = Clock::now());
 		[[nodiscard]] bool Active(GatedEvent event, TimePoint now);
 		[[nodiscard]] RunawayStats Stats() const;
 		[[nodiscard]] std::vector<RunawayFlag> Flags() const;  // active and recent
@@ -126,5 +131,12 @@ namespace rff
 		std::deque<RunawayFlag> _history;
 		std::uint32_t _activeCount[static_cast<std::size_t>(GatedEvent::Count)]{};
 		RunawayStats _stats;
+		std::atomic<CoalesceMode> _mode{ CoalesceMode::Off };
+		struct ModeTotals
+		{
+			std::uint64_t errors{ 0 };         // handler errors from flagged scripts
+			std::int64_t flaggedSeconds{ 0 };  // script-seconds spent flagged
+		};
+		std::array<ModeTotals, 3> _byMode{};  // indexed by CoalesceMode
 	};
 }

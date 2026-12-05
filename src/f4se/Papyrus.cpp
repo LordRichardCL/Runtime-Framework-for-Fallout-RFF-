@@ -262,6 +262,16 @@ namespace rff::f4se::papyrus
 		}
 		void DumpDiagnostics(std::monostate) { RT().LogDiagnostics(); }
 
+		// Console A/B test: cgf "RFF:Runtime.SetRunawayThrottleMode" "Enforce"
+		Str SetRunawayThrottleMode(std::monostate, Str mode)
+		{
+			std::string message;
+			const auto m = ParseCoalesceMode(mode.c_str() ? std::string_view(mode.c_str()) : std::string_view(), CoalesceMode::Off);
+			RT().Throttle().SetMode(m, message);
+			RT().RunOnMainThread([message] { RE::SendHUDMessage::ShowHUDMessage(message.c_str(), nullptr, false, false); });
+			return Str(message);
+		}
+
 		// ================================================================== Tasks
 
 		std::int32_t ScanActors(std::monostate, Obj receiver, float maxDistance, RE::BGSKeyword* keyword, RE::TESFaction* faction,
@@ -608,6 +618,7 @@ namespace rff::f4se::papyrus
 		RFF_BIND("RFF:Runtime", "GetLoadLevel", GetLoadLevel);
 		RFF_BIND("RFF:Runtime", "GetDiagnostics", GetDiagnostics);
 		RFF_BIND("RFF:Runtime", "GetPapyrusReport", GetPapyrusReport);
+		RFF_BIND("RFF:Runtime", "SetRunawayThrottleMode", SetRunawayThrottleMode);
 		RFF_BIND("RFF:Runtime", "GetVMSuspendedStacks", GetVMSuspendedStacks);
 		RFF_BIND("RFF:Runtime", "GetVMRunningStacks", GetVMRunningStacks);
 		RFF_BIND("RFF:Runtime", "GetStackDumpCount", GetStackDumpCount);

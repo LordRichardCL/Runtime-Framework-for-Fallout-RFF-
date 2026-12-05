@@ -99,6 +99,10 @@ Function DumpDiagnostics() native global
 ; Papyrus Health Monitor ([Stabilization] bEnablePapyrusMonitor): VM load, stack dumps and the
 ; scripts causing the most errors. Also written to the log.  Console: cgf "RFF:Runtime.GetPapyrusReport"
 string Function GetPapyrusReport() native global
+; Switch the runaway throttle between "DryRun" and "Enforce" mid-game, for an A/B test in one
+; session; the report then shows errors/s while flagged for each mode. Returns a message.
+; Console:  cgf "RFF:Runtime.SetRunawayThrottleMode" "Enforce"
+string Function SetRunawayThrottleMode(string asMode) native global
 ; Live VM health from the monitor (0 / "Normal" while the monitor is off).
 int Function GetVMSuspendedStacks() native global
 int Function GetVMRunningStacks() native global

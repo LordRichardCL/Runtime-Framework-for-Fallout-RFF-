@@ -202,3 +202,25 @@ iRunawaySustainSeconds = 1
 	StatusTracker st(cfg.indicator);
 	CHECK(st.Update(rt, Clock::now()).text.find("throttling 1") != std::string::npos);
 }
+
+TEST_CASE("Throttle: mode switch mid-session splits errors/s while flagged by mode")
+{
+	auto r = Throttle(CoalesceMode::DryRun);
+	std::string msg;
+	const auto t = Clock::now();
+	Loop(r, "A", 30, 12, t);  // flagged under DryRun at ~11 s
+	Loop(r, "A", 30, 10, t + 12s);
+	CHECK(r.SetMode(CoalesceMode::Enforce, msg, t + 22s));
+	CHECK(msg == "Runaway throttle: DryRun -> Enforce");
+	CHECK(r.Mode() == CoalesceMode::Enforce);
+	const auto t2 = t + 22s;
+	Loop(r, "A", 8, 10, t2);
+	r.OnHandlerError("A", GatedEvent::Hit, t2 + 10s);  // closes the last second
+	const auto rep = r.Report();
+	CHECK(rep.find("while flagged, by mode: DryRun") != std::string::npos);
+	CHECK(rep.find("| Enforce") != std::string::npos);
+	CHECK(!r.SetMode(CoalesceMode::Off, msg));
+	auto off = Throttle(CoalesceMode::Off);
+	CHECK(!off.SetMode(CoalesceMode::Enforce, msg));
+	CHECK(msg.find("restart") != std::string::npos);
+}
