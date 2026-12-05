@@ -114,7 +114,7 @@ The VM's per-frame time is a game setting: `[Papyrus] fUpdateBudgetMS` (plus `fE
 | Visible | Log lines when the budget is raised or restored; `+budget` on the indicator; a report section |
 | Fails safe | If the settings can't be found, or your own values already meet the relief values (many setups run 2.4 ms, some 8 ms), relief reports `NOT ACTING` with the reason and keeps measuring |
 
-**Not yet confirmed:** whether the engine reads these settings every frame, or only at startup. That's why relief measures its own effect. Every **backlog episode** (Normal, then Elevated/Critical, then Normal) is recorded with its duration, peak and **drain rate**: stacks cleared per second from the peak to the end.
+**In-game evidence (fifth session) suggests the engine reads these settings only at startup**, so on OG this probably has no effect; see the findings below. Originally unconfirmed: whether the engine reads these settings every frame, or only at startup. That's why relief measures its own effect. Every **backlog episode** (Normal, then Elevated/Critical, then Normal) is recorded with its duration, peak and **drain rate**: stacks cleared per second from the peak to the end.
 
 ```
 Backlog relief (DryRun, Papyrus budget raised to 4.0/4.0 ms while Elevated or Critical, cap 60 s): 2 backlog episodes, longest 41.2 s, peak 1309 suspended stacks; budget would have been raised for 52.0 s in total
@@ -129,6 +129,16 @@ The numbers above illustrate the format; they're not measured data. Run one sess
 Some error loops are known and accepted: a mod you're working on, a merged or redirected setup. They kept the indicator on `ERROR FLOOD` and buried everything else. `sIgnoreErrorScripts` takes a comma list of script names (a trailing `*` matches a prefix). Those scripts are still counted and listed in the report, marked `[ignored]`, but they don't count toward the error rate or the flood state.
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
+
+## Findings from the fifth in-game session (0.9.2, relief on Enforce, game INI 2.4/2.4 ms)
+
+A save load, about 12 minutes; the log was complete this time (the 10 s flush worked).
+
+- **Relief ran correctly:** one backlog episode (peak 288 suspended stacks, 2.2 s), budget raised and restored on time.
+- **But the setting it changed is not the budget the VM reports using.** At startup the VM logs `Update budget: 2.400000ms (Extra tasklet budget: 2.400000ms ...)`. At runtime, the setting RFF found reads `fUpdateBudgetMS=0.90`, `fExtraTaskletBudgetMS=2.40`. If the VM read `fUpdateBudgetMS` every frame, it would be running at 0.9 ms, not the 2.4 ms it reported. So the VM most likely takes its own copy at startup, and changing the setting afterwards probably does nothing (why it reads 0.90 is unknown; possibly another mod or plugin).
+- The one episode was too small to compare with the baseline's (288 versus 1,400–1,800 peak), so the drain-rate test doesn't settle it either way. Drain rate also grows with backlog size, so only episodes of similar size are comparable.
+- **Verdict: backlog relief is not a reliable lever as implemented.** Keep `sBacklogRelief = Off` (or `DryRun` for the episode measurements), and set the budget you want in the game INI, which the VM does read at startup. Raising the VM's real budget at runtime would need the value the engine passes to `IVirtualMachine::Update` each frame, which isn't exposed by CommonLibF4; that would mean a hook, so it's out of scope for the hook-free phase 2.
+- `sIgnoreErrorScripts` worked for both SS2 scripts (error rate 0/s, +30/s from ignored scripts). OnHit verdict again "little to gain" (4.4 repeats/s, none while under load).
 
 ## Findings from the fourth in-game session (0.9.1, relief on Enforce)
 
