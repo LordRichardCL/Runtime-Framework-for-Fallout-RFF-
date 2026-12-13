@@ -152,7 +152,6 @@ Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can'
 
 - **No runaway was flagged, correctly:** the SS2 OnHit loop barely ran in this new game (151 errors in 55 minutes, never more than 10 in one second). Replaying the log at 10/s or 20/s flags nothing either.
 - **The self-test reported 19/20** because the actor scan found 0 actors during the new-game intro, before the player is in any cell. Since 0.10.4 that counts as a pass with a note.
-- **145 script classes are missing** ("Cannot open store for class ..., missing file?"). The forms they're attached to cluster on two plugin indexes, 0x42 and 0xD9 (`Dummy_Plugin_18.esp`), with scripts from many different mods. That suggests compiled (Multiplexer) plugins whose original archives (`<Plugin> - Main.ba2`) the engine no longer loads, because it only loads archives named after an active plugin. Affected startup quests include menu installers (`TU3SD4Y_MenuInstallerQuest`, `WorkshopMenuInjector`), init and updater quests (`CrusaderPistol_InitQuest`, `vcHGS002FO4_UpdaterQuest04`, `RWRStartQuestTrigger`); those never run their setup.
 
 ## Findings from the sixth in-game session (0.10.2, runaway throttle on DryRun, game INI 2.4/2.4 ms)
 
