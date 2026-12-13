@@ -130,6 +130,8 @@ The in-game data showed what actually costs VM time on a big modlist: not event 
 
 **Detection is per script.** When an error's stack contains an `OnHit` or `OnMagicEffectApply` frame, the error is charged to that frame's script, which is the event's receiver. A script is **flagged** when its handler errors average `iRunawayErrorsPerSecond` (default 10) per second over a rolling window of `iRunawaySustainSeconds` (10, max 60) seconds, with errors in at least half of those seconds, so one burst (a load, a dump) can't flag on its own. It's unflagged once the window has stayed below the rate for `iRunawayClearSeconds` (30). Flags and unflags are logged. (Before 0.10.3 it needed the rate in every one of 10 seconds in a row; a real loop is bursty, about 10 errors per hit, and never met that. See the sixth session below.)
 
+**Alternate (A/B) mode.** `sRunawayThrottle = Alternate` starts on DryRun and switches mode each time a new flag starts while nothing else is flagged: DryRun, Enforce, DryRun, and so on. One session then compares both modes on similar fights, and the report's "while flagged, by mode" line gives errors/s and the number of flags for each. Switching from the console (`SetRunawayThrottleMode`) fixes the mode and stops alternating.
+
 **While a script is flagged,** deliveries of that event are limited to `fRunawayTargetRate` (2) per second **per target**, through the same `CombatEventHandler` proxy coalescing uses. These registrations are single-shot, so a held-back event doesn't use up the registration and the script receives the next one: events are spread out, never stopped. Damage and effects are unchanged. Special hits (power, sneak, bash, blocked, killing blows) always pass.
 
 | | |

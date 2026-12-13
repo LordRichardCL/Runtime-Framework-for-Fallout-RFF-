@@ -197,9 +197,10 @@ namespace rff::f4se
 			}
 			started = true;
 			const auto& gate = Traits::Gate();
-			log::info("Coalescing: {} proxy installed; coalescing {} ({} ms window, {}){}; runaway throttle {}", Traits::kName, CoalesceModeName(mode),
+			log::info("Coalescing: {} proxy installed; coalescing {} ({} ms window, {}){}; runaway throttle {}{}", Traits::kName, CoalesceModeName(mode),
 				GetRuntime().GetConfig().stabilization.coalesceWindowMs, gate.OnlyUnderLoad() ? "only while the VM is under load" : "always",
-				mode == CoalesceMode::DryRun ? " - measuring only" : "", CoalesceModeName(GetRuntime().Throttle().Mode()));
+				mode == CoalesceMode::DryRun ? " - measuring only" : "", CoalesceModeName(GetRuntime().Throttle().Mode()),
+				GetRuntime().Throttle().Alternating() ? " (Alternate A/B: switches each flag)" : "");
 		}
 	}
 

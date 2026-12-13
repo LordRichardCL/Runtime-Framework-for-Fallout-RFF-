@@ -44,6 +44,10 @@ namespace rff
 
 	RunawayThrottle::RunawayThrottle(RunawayThrottleConfig cfg) : _cfg(std::move(cfg)), _mode(_cfg.mode)
 	{
+		_alternate.store(_cfg.alternate && _cfg.mode != CoalesceMode::Off, std::memory_order_relaxed);
+		if (Alternating()) {
+			_mode.store(CoalesceMode::DryRun, std::memory_order_relaxed);
+		}
 		_cfg.errorsPerSecond = std::max<std::uint32_t>(_cfg.errorsPerSecond, 1);
 		_cfg.perTargetPerSecond = std::max(_cfg.perTargetPerSecond, 0.1);
 	}
@@ -136,7 +140,18 @@ namespace rff
 				t.lastHighSecond = t.second;
 			}
 			if (!t.flagged && high) {
+				// Alternate A/B: a flag that starts while nothing else is flagged
+				// picks the mode for this episode, opposite to the previous one.
+				std::uint32_t active = 0;
+				for (auto n : _activeCount) {
+					active += n;
+				}
+				if (Alternating() && active == 0) {
+					const auto m = (_stats.flags % 2 == 0) ? CoalesceMode::DryRun : CoalesceMode::Enforce;
+					_mode.store(m, std::memory_order_relaxed);
+				}
 				t.flagged = true;
+				++_byMode[static_cast<std::size_t>(Mode())].episodes;
 				++_activeCount[static_cast<std::size_t>(ev)];
 				++_stats.flags;
 				RunawayFlag f;
@@ -149,9 +164,10 @@ namespace rff
 					_history.pop_front();
 				}
 				t.flagIndex = _history.size() - 1;
-				log::warn("Stabilization: runaway script {} (avg {:.1f} errors/s from its {} handler over {} s, peak {}/s); {} deliveries limited to {:.1f}/s per target{}",
+				log::warn("Stabilization: runaway script {} (avg {:.1f} errors/s from its {} handler over {} s, peak {}/s); {} deliveries limited to {:.1f}/s per target{}{}",
 					key, static_cast<double>(t.windowSum) / WindowSeconds(), GatedEventName(ev), WindowSeconds(), t.peak, GatedEventName(ev), _cfg.perTargetPerSecond,
-					Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "");
+					Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "",
+					Alternating() ? std::format(" [Alternate A/B: episode {} on {}]", _stats.flags, CoalesceModeName(Mode())) : std::string());
 			}
 			if (t.flagged && t.flagIndex < _history.size()) {
 				auto& f = _history[t.flagIndex];
@@ -293,7 +309,9 @@ namespace rff
 			}
 			_mode.store(mode, std::memory_order_relaxed);
 		}
-		message = std::format("Runaway throttle: {} -> {}", CoalesceModeName(current), CoalesceModeName(mode));
+		const bool wasAlternating = _alternate.exchange(false, std::memory_order_relaxed);
+		message = std::format("Runaway throttle: {} -> {}{}", CoalesceModeName(current), CoalesceModeName(mode),
+			wasAlternating ? " (Alternate A/B stopped; mode now fixed)" : "");
 		log::info("Stabilization: {}", message);
 		return true;
 	}
@@ -315,8 +333,8 @@ namespace rff
 		std::lock_guard lock(_mutex);
 		const auto now = Clock::now();
 		const bool enforce = Mode() == CoalesceMode::Enforce;
-		std::string r = std::format("Runaway throttle ({}, flag at avg {} handler errors/s over {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
-			CoalesceModeName(Mode()), _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
+		std::string r = std::format("Runaway throttle ({}{}, flag at avg {} handler errors/s over {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
+			CoalesceModeName(Mode()), Alternating() ? " now, Alternate A/B" : "", _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
 			return r;
@@ -329,13 +347,13 @@ namespace rff
 				GatedEventName(f.event), Secs(until - f.start), f.peakErrorsPerSecond, f.ErrorsPerSecond(now), f.errorsWhileFlagged,
 				f.active ? " [active]" : "");
 		}
-		// Same-session A/B (mode switched from the console): errors/s while flagged, per mode.
+		// Same-session A/B (Alternate, or mode switched from the console): errors/s while flagged, per mode.
 		std::string byMode;
 		for (const auto m : { CoalesceMode::DryRun, CoalesceMode::Enforce }) {
 			const auto& b = _byMode[static_cast<std::size_t>(m)];
 			if (b.flaggedSeconds > 0) {
-				byMode += std::format("{}{} {:.1f} errors/s over {} s", byMode.empty() ? "" : " | ", CoalesceModeName(m),
-					static_cast<double>(b.errors) / static_cast<double>(b.flaggedSeconds), b.flaggedSeconds);
+				byMode += std::format("{}{} {:.1f} errors/s over {} s ({} flag{})", byMode.empty() ? "" : " | ", CoalesceModeName(m),
+					static_cast<double>(b.errors) / static_cast<double>(b.flaggedSeconds), b.flaggedSeconds, b.episodes, b.episodes == 1 ? "" : "s");
 			}
 		}
 		if (!byMode.empty()) {

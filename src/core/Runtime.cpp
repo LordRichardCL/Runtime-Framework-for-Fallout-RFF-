@@ -27,6 +27,19 @@ namespace rff
 			}
 			return out;
 		}
+
+		RunawayThrottleConfig ThrottleConfig(const Config::Stabilization& st)
+		{
+			RunawayThrottleConfig c;
+			c.alternate = IEquals(Trim(st.runawayThrottle), "Alternate");
+			c.mode = c.alternate ? CoalesceMode::DryRun : ParseCoalesceMode(st.runawayThrottle, CoalesceMode::Off);
+			c.errorsPerSecond = st.runawayErrorsPerSecond;
+			c.sustain = std::chrono::seconds(st.runawaySustainSeconds);
+			c.clear = std::chrono::seconds(st.runawayClearSeconds);
+			c.perTargetPerSecond = st.runawayTargetRate;
+			c.excludeScripts = IgnoreList(st.runawayExcludeScripts);
+			return c;
+		}
 	}
 
 	Runtime::Runtime(Config config) :
@@ -36,10 +49,7 @@ namespace rff
 		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold }),
 		_relief(BacklogReliefConfig{ ParseCoalesceMode(_config.stabilization.backlogRelief, CoalesceMode::Off), _config.stabilization.reliefUpdateBudgetMs,
 			_config.stabilization.reliefTaskletBudgetMs, std::chrono::seconds(_config.stabilization.reliefMaxSeconds) }),
-		_throttle(RunawayThrottleConfig{ ParseCoalesceMode(_config.stabilization.runawayThrottle, CoalesceMode::Off),
-			_config.stabilization.runawayErrorsPerSecond, std::chrono::seconds(_config.stabilization.runawaySustainSeconds),
-			std::chrono::seconds(_config.stabilization.runawayClearSeconds), _config.stabilization.runawayTargetRate,
-			IgnoreList(_config.stabilization.runawayExcludeScripts) })
+		_throttle(ThrottleConfig(_config.stabilization))
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
 		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);

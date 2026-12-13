@@ -50,6 +50,9 @@ namespace rff
 		double perTargetPerSecond{ 2.0 };     // deliveries per target while flagged
 		std::vector<std::string> excludeScripts;  // never flagged; "Prefix*" matches a prefix
 		std::size_t maxTargets{ 8192 };
+		// sRunawayThrottle = Alternate: each new flag switches between DryRun and
+		// Enforce (first DryRun), so one session gives a balanced A/B comparison.
+		bool alternate{ false };
 	};
 
 	struct RunawayFlag
@@ -96,6 +99,7 @@ namespace rff
 		// Scripts flagged right now (no expiry check; for the indicator).
 		[[nodiscard]] std::uint32_t ActiveCount() const;
 		[[nodiscard]] bool IsExcluded(std::string_view script) const noexcept;
+		[[nodiscard]] bool Alternating() const noexcept { return _alternate.load(std::memory_order_relaxed); }
 
 		// From the handler frame of a Papyrus stack (innermost first): which gated
 		// event, and the receiving script. False if no such frame.
@@ -136,10 +140,12 @@ namespace rff
 		std::uint32_t _activeCount[static_cast<std::size_t>(GatedEvent::Count)]{};
 		RunawayStats _stats;
 		std::atomic<CoalesceMode> _mode{ CoalesceMode::Off };
+		std::atomic<bool> _alternate{ false };
 		struct ModeTotals
 		{
 			std::uint64_t errors{ 0 };         // handler errors from flagged scripts
 			std::int64_t flaggedSeconds{ 0 };  // script-seconds spent flagged
+			std::uint32_t episodes{ 0 };       // flags that started in this mode
 		};
 		std::array<ModeTotals, 3> _byMode{};  // indexed by CoalesceMode
 	};

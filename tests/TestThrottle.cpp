@@ -256,3 +256,52 @@ TEST_CASE("Throttle: one burst does not flag, however big")
 	CHECK(!r.Active(GatedEvent::Hit, t + 15s));
 	CHECK_EQ(r.Stats().flags, 0u);
 }
+
+TEST_CASE("Throttle: Alternate switches DryRun / Enforce per flag episode; a console switch stops it")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;
+	c.alternate = true;
+	c.errorsPerSecond = 20;
+	c.sustain = 10s;
+	c.clear = 30s;
+	auto r = RunawayThrottle(c);
+	CHECK(r.Alternating());
+	auto t = Clock::now();
+	const CoalesceMode expected[] = { CoalesceMode::DryRun, CoalesceMode::Enforce, CoalesceMode::DryRun };
+	for (int ep = 0; ep < 3; ++ep) {
+		Loop(r, "SS2:FollowerManager", 30, 12, t);
+		CHECK(r.Active(GatedEvent::Hit, t + 12s));
+		CHECK(r.Mode() == expected[ep]);
+		// Held back only on the Enforce episode.
+		bool all = true;
+		for (int i = 0; i < 5; ++i) {
+			all = r.Admit(GatedEvent::Hit, 0xA1, true, t + 12s + std::chrono::milliseconds(i)) && all;
+		}
+		CHECK(all == (expected[ep] == CoalesceMode::DryRun));
+		r.Tick(t + 60s);  // quiet: unflag
+		CHECK(!r.Active(GatedEvent::Hit, t + 60s));
+		t += 100s;
+	}
+	const auto rep = r.Report();
+	CHECK(rep.find("Alternate A/B") != std::string::npos);
+	CHECK(rep.find("(2 flags)") != std::string::npos);  // DryRun
+	CHECK(rep.find("(1 flag)") != std::string::npos);   // Enforce
+	std::string msg;
+	CHECK(r.SetMode(CoalesceMode::Enforce, msg, t));
+	CHECK(!r.Alternating());
+	CHECK(msg.find("Alternate A/B stopped") != std::string::npos);
+}
+
+TEST_CASE("Throttle: sRunawayThrottle = Alternate reaches the runtime")
+{
+	auto cfg = Config::FromIni(IniDocument::Parse(R"(
+[Stabilization]
+bEnablePapyrusMonitor = true
+sRunawayThrottle = Alternate
+)"));
+	cfg.rules.autoLoad = false;
+	Runtime rt(cfg);
+	CHECK(rt.Throttle().Alternating());
+	CHECK(rt.Throttle().Mode() == CoalesceMode::DryRun);
+}
