@@ -128,7 +128,7 @@ namespace rff
 			std::uint32_t reliefMaxSeconds{ 60 };
 			// Phase 2e: rate limits for runaway scripts. Off | DryRun | Enforce. Needs the monitor.
 			std::string runawayThrottle{ "Off" };
-			std::uint32_t runawayErrorsPerSecond{ 20 };
+			std::uint32_t runawayErrorsPerSecond{ 10 };
 			std::uint32_t runawaySustainSeconds{ 10 };
 			std::uint32_t runawayClearSeconds{ 30 };
 			float runawayTargetRate{ 2.0f };

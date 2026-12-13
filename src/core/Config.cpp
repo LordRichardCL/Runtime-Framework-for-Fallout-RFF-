@@ -203,7 +203,7 @@ namespace rff
 		st.reliefMaxSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iReliefMaxSeconds", st.reliefMaxSeconds), 5, 3600);
 		st.runawayThrottle = std::string(Trim(ini.GetString("Stabilization", "sRunawayThrottle", st.runawayThrottle)));
 		st.runawayErrorsPerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawayErrorsPerSecond", st.runawayErrorsPerSecond), 1, 100000);
-		st.runawaySustainSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawaySustainSeconds", st.runawaySustainSeconds), 1, 3600);
+		st.runawaySustainSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawaySustainSeconds", st.runawaySustainSeconds), 1, 60);
 		st.runawayClearSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawayClearSeconds", st.runawayClearSeconds), 1, 3600);
 		st.runawayTargetRate = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fRunawayTargetRate", st.runawayTargetRate)), 0.1f, 100.0f);
 		st.runawayExcludeScripts = std::string(Trim(ini.GetString("Stabilization", "sRunawayExcludeScripts", st.runawayExcludeScripts)));

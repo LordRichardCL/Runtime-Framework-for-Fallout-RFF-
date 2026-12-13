@@ -128,7 +128,7 @@ The numbers above illustrate the format; they're not measured data. Run one sess
 
 The in-game data showed what actually costs VM time on a big modlist: not event storms, but **scripts failing in a loop**. One example: an `OnHit` handler re-registered for hits on about 10 targets each time it ran, some of them `None`, so every delivered hit cost about 10 Papyrus errors (thousands per session).
 
-**Detection is per script.** When an error's stack contains an `OnHit` or `OnMagicEffectApply` frame, the error is charged to that frame's script, which is the event's receiver. A script is **flagged** after `iRunawayErrorsPerSecond` (default 20) errors per second from its handler for `iRunawaySustainSeconds` (10) seconds in a row. It's unflagged after `iRunawayClearSeconds` (30) seconds below that. Flags and unflags are logged.
+**Detection is per script.** When an error's stack contains an `OnHit` or `OnMagicEffectApply` frame, the error is charged to that frame's script, which is the event's receiver. A script is **flagged** when its handler errors average `iRunawayErrorsPerSecond` (default 10) per second over a rolling window of `iRunawaySustainSeconds` (10, max 60) seconds, with errors in at least half of those seconds, so one burst (a load, a dump) can't flag on its own. It's unflagged once the window has stayed below the rate for `iRunawayClearSeconds` (30). Flags and unflags are logged. (Before 0.10.3 it needed the rate in every one of 10 seconds in a row; a real loop is bursty, about 10 errors per hit, and never met that. See the sixth session below.)
 
 **While a script is flagged,** deliveries of that event are limited to `fRunawayTargetRate` (2) per second **per target**, through the same `CombatEventHandler` proxy coalescing uses. These registrations are single-shot, so a held-back event doesn't use up the registration and the script receives the next one: events are spread out, never stopped. Damage and effects are unchanged. Special hits (power, sneak, bash, blocked, killing blows) always pass.
 
@@ -147,6 +147,13 @@ The in-game data showed what actually costs VM time on a big modlist: not event 
 Some error loops are known and accepted: a mod you're working on, a merged or redirected setup. They kept the indicator on `ERROR FLOOD` and buried everything else. `sIgnoreErrorScripts` takes a comma list of script names (a trailing `*` matches a prefix). Those scripts are still counted and listed in the report, marked `[ignored]`, but they don't count toward the error rate or the flood state.
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
+
+## Findings from the sixth in-game session (0.10.2, runaway throttle on DryRun, game INI 2.4/2.4 ms)
+
+- **The throttle never flagged the SS2 `followermanager` OnHit loop, although the loop ran.** The Papyrus log has 6,591 `None: is not a valid OnHit target` errors from its `OnHit` handler, spread over 454 seconds. They come in bursts of about 10 per hit: per-second counts of 10 to 40 with quiet seconds in between. The rule then was 20/s in each of 10 seconds in a row; the longest such run was 8 s. Replaying this log through the detector: the old rule flags twice for about 60 s in total, while the 0.10.3 rule (average 10/s over 10 s, errors in at least half the seconds) flags it 7 s after the loop starts and covers about 750 s. The only other OnHit handlers with errors (`CF_Combat_Script` 23, `BlockingOverhaul_Script` 1) stay far below it.
+- **The detection works through `sIgnoreErrorScripts`:** an ignored script is only hidden from the error rate; its handler errors still reach the throttle (as designed).
+- **The first stack dump (23:21:51) was a different kind:** "Count of running stacks is over our warning threshold" (4,885 running, 4,781 pending messages), during a save straight after the second load. It was filled by SS2 empire setup (`empiremanager._AddWorkshopToEmpire` → `empiredata.UpdateResourceNetworks`, about 1,800 stacks), which belongs to the Multiplexer project, not to anything RFF gates.
+- **Magic-effect storms** now come mostly from `REPUTATION` (index changed to 0x31), `CPD_redux.esp` and `PowerArmorT49.esp`. Coalescing stayed Off; the dry-run estimate was 75% fewer deliveries.
 
 ## Findings from the fifth in-game session (0.9.2, relief on Enforce, game INI 2.4/2.4 ms)
 

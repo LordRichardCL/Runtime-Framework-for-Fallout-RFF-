@@ -44,9 +44,9 @@ namespace rff
 	struct RunawayThrottleConfig
 	{
 		CoalesceMode mode{ CoalesceMode::Off };
-		std::uint32_t errorsPerSecond{ 20 };  // parsed handler errors/s from one script
-		Duration sustain{ std::chrono::seconds(10) };  // consecutive seconds at that rate to flag
-		Duration clear{ std::chrono::seconds(30) };    // seconds below it to unflag
+		std::uint32_t errorsPerSecond{ 10 };  // average parsed handler errors/s from one script...
+		Duration sustain{ std::chrono::seconds(10) };  // ...over this rolling window (max 60 s) to flag
+		Duration clear{ std::chrono::seconds(30) };    // seconds with the window below it to unflag
 		double perTargetPerSecond{ 2.0 };     // deliveries per target while flagged
 		std::vector<std::string> excludeScripts;  // never flagged; "Prefix*" matches a prefix
 		std::size_t maxTargets{ 8192 };
@@ -106,8 +106,9 @@ namespace rff
 		{
 			std::int64_t second{ -1 };      // current one-second bucket
 			std::uint32_t count{ 0 };
-			std::uint32_t consecutiveHigh{ 0 };
-			std::int64_t lastHighSecond{ -1 };
+			std::deque<std::uint32_t> window;  // closed per-second counts, oldest first
+			std::uint32_t windowSum{ 0 };
+			std::int64_t lastHighSecond{ -1 };  // last second the window average was at the rate
 			std::uint32_t peak{ 0 };
 			bool flagged{ false };
 			std::size_t flagIndex{ 0 };      // into _history while flagged
@@ -118,7 +119,10 @@ namespace rff
 			TimePoint last{};
 		};
 
+		void Push(Track& t, std::uint32_t count) const;  // caller holds _mutex
 		void Roll(Track& t, const std::string& key, GatedEvent ev, std::int64_t second, TimePoint now);  // caller holds _mutex
+		[[nodiscard]] std::uint32_t WindowSeconds() const noexcept;
+		[[nodiscard]] bool WindowHigh(const Track& t) const;
 		void ExpireLocked(TimePoint now);
 		std::int64_t SecondOf(TimePoint now);
 

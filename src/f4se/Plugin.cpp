@@ -210,7 +210,7 @@ namespace rff::f4se
 			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
 			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
 		log::info("Settings: stabilization monitor={} (feeds backpressure: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} "
-				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) runawayThrottle={} ({} errors/s for {} s, {:.1f}/s per target, exclude '{}') "
+				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) runawayThrottle={} (avg {} errors/s over {} s, {:.1f}/s per target, exclude '{}') "
 				  "ignoreErrorScripts='{}'",
 			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.magicEffectCoalescing,
 			config.stabilization.hitCoalescing, config.stabilization.coalesceWhen, config.stabilization.backlogRelief,

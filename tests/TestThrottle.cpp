@@ -84,21 +84,23 @@ TEST_CASE("Throttle: flags only after sustained errors, then limits deliveries p
 	CHECK(rep.find("held back (each script still got the next one)") != std::string::npos);
 }
 
-TEST_CASE("Throttle: a dip below the rate restarts the count; quiet clears the flag")
+TEST_CASE("Throttle: a short spell doesn't flag, a dip doesn't reset the window; quiet clears the flag")
 {
-	auto r = Throttle(CoalesceMode::Enforce);
+	auto r = Throttle(CoalesceMode::Enforce);  // avg 20/s over 10 s
 	const auto t = Clock::now();
-	Loop(r, "A", 30, 6, t);
-	Loop(r, "A", 5, 1, t + 6s);   // one low second
-	Loop(r, "A", 30, 6, t + 7s);  // 6 more: never 10 in a row
-	CHECK(!r.Active(GatedEvent::Hit, t + 13s));
-	Loop(r, "A", 30, 11, t + 13s);
-	CHECK(r.Active(GatedEvent::Hit, t + 24s));
+	Loop(r, "A", 30, 6, t);  // 180 errors: the window isn't full yet
+	CHECK(!r.Active(GatedEvent::Hit, t + 6s));
+	r.Tick(t + 25s);         // quiet: the spell ages out of the window
+	CHECK(!r.Active(GatedEvent::Hit, t + 25s));
+	Loop(r, "A", 30, 6, t + 25s);
+	Loop(r, "A", 5, 1, t + 31s);   // one low second: no longer a reset
+	Loop(r, "A", 30, 4, t + 32s);  // window 30*9 + 5 = 275 >= 200
+	CHECK(r.Active(GatedEvent::Hit, t + 37s));
 	// Stops erroring: still flagged before the clear time, cleared after it.
-	CHECK(r.Active(GatedEvent::Hit, t + 40s));
-	r.Tick(t + 60s);
-	CHECK(!r.Active(GatedEvent::Hit, t + 60s));
-	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t + 60s));
+	CHECK(r.Active(GatedEvent::Hit, t + 50s));
+	r.Tick(t + 80s);
+	CHECK(!r.Active(GatedEvent::Hit, t + 80s));
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t + 80s));
 	CHECK(r.Report().find("[active]") == std::string::npos);
 }
 
@@ -223,4 +225,34 @@ TEST_CASE("Throttle: mode switch mid-session splits errors/s while flagged by mo
 	auto off = Throttle(CoalesceMode::Off);
 	CHECK(!off.SetMode(CoalesceMode::Enforce, msg));
 	CHECK(msg.find("restart") != std::string::npos);
+}
+
+TEST_CASE("Throttle: a bursty loop (sixth session) flags on the window average")
+{
+	// SS2 followermanager at 2.4 ms budget: ~10 errors per hit, a hit every 1-2 s,
+	// so per-second counts went 30, 0, 20, 10, 0, ... never 10 s in a row at 20/s.
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;  // the new defaults: avg 10/s over 10 s
+	auto r = RunawayThrottle(c);
+	const auto t = Clock::now();
+	const int pattern[] = { 30, 0, 20, 10, 0, 20, 30, 0, 10, 20, 0, 20, 10 };
+	int s = 0;
+	for (int n : pattern) {
+		Loop(r, "SS2:FollowerManager", n, 1, t + std::chrono::seconds(s++));
+	}
+	CHECK(r.Active(GatedEvent::Hit, t + std::chrono::seconds(s)));
+	const auto flags = r.Flags();
+	CHECK_EQ(flags.size(), 1u);
+	CHECK_EQ(flags[0].peakErrorsPerSecond, 30u);
+}
+
+TEST_CASE("Throttle: one burst does not flag, however big")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::Enforce;
+	auto r = RunawayThrottle(c);
+	const auto t = Clock::now();
+	Loop(r, "MyMod:Fx", 300, 2, t);  // 600 errors in 2 s (e.g. a load), then nothing
+	CHECK(!r.Active(GatedEvent::Hit, t + 15s));
+	CHECK_EQ(r.Stats().flags, 0u);
 }

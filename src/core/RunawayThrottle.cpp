@@ -89,6 +89,35 @@ namespace rff
 		return std::chrono::duration_cast<std::chrono::seconds>(now - _origin).count();
 	}
 
+	std::uint32_t RunawayThrottle::WindowSeconds() const noexcept
+	{
+		const auto s = std::chrono::duration_cast<std::chrono::seconds>(_cfg.sustain).count();
+		return static_cast<std::uint32_t>(std::clamp<std::int64_t>(s, 1, 60));
+	}
+
+	void RunawayThrottle::Push(Track& t, std::uint32_t count) const
+	{
+		t.window.push_back(count);
+		t.windowSum += count;
+		while (t.window.size() > WindowSeconds()) {
+			t.windowSum -= t.window.front();
+			t.window.pop_front();
+		}
+	}
+
+	bool RunawayThrottle::WindowHigh(const Track& t) const
+	{
+		// Average over the full window at the rate, with errors in at least half of
+		// its seconds: a runaway handler fails on every hit (bursty, ~10 per hit),
+		// while one burst (a stack dump, a load) must not flag on its own.
+		const auto n = WindowSeconds();
+		if (t.window.size() < n || t.windowSum < _cfg.errorsPerSecond * n) {
+			return false;
+		}
+		const auto busy = static_cast<std::uint32_t>(std::count_if(t.window.begin(), t.window.end(), [](auto c) { return c > 0; }));
+		return busy * 2 >= n;
+	}
+
 	void RunawayThrottle::Roll(Track& t, const std::string& key, GatedEvent ev, std::int64_t second, TimePoint now)
 	{
 		if (second <= t.second) {
@@ -98,15 +127,15 @@ namespace rff
 		if (t.flagged && t.second >= 0) {
 			_byMode[static_cast<std::size_t>(Mode())].flaggedSeconds += second - t.second;
 		}
-		// Close the finished second.
+		// Close the finished second (and any quiet seconds since) into the window.
 		if (t.second >= 0) {
-			if (t.count >= _cfg.errorsPerSecond) {
-				t.consecutiveHigh = (t.lastHighSecond == t.second - 1) ? t.consecutiveHigh + 1 : 1;
+			Push(t, t.count);
+			t.peak = std::max(t.peak, t.count);
+			const bool high = WindowHigh(t);
+			if (high) {
 				t.lastHighSecond = t.second;
-				t.peak = std::max(t.peak, t.count);
 			}
-			const auto sustain = static_cast<std::uint32_t>(std::max<std::int64_t>(1, std::chrono::duration_cast<std::chrono::seconds>(_cfg.sustain).count()));
-			if (!t.flagged && t.consecutiveHigh >= sustain) {
+			if (!t.flagged && high) {
 				t.flagged = true;
 				++_activeCount[static_cast<std::size_t>(ev)];
 				++_stats.flags;
@@ -120,16 +149,21 @@ namespace rff
 					_history.pop_front();
 				}
 				t.flagIndex = _history.size() - 1;
-				log::warn("Stabilization: runaway script {} ({} errors/s from its {} handler for {} s); {} deliveries limited to {:.1f}/s per target{}",
-					key, t.count, GatedEventName(ev), t.consecutiveHigh, GatedEventName(ev), _cfg.perTargetPerSecond,
+				log::warn("Stabilization: runaway script {} (avg {:.1f} errors/s from its {} handler over {} s, peak {}/s); {} deliveries limited to {:.1f}/s per target{}",
+					key, static_cast<double>(t.windowSum) / WindowSeconds(), GatedEventName(ev), WindowSeconds(), t.peak, GatedEventName(ev), _cfg.perTargetPerSecond,
 					Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "");
 			}
 			if (t.flagged && t.flagIndex < _history.size()) {
 				auto& f = _history[t.flagIndex];
 				f.peakErrorsPerSecond = std::max(f.peakErrorsPerSecond, t.count);
-				if (t.count >= _cfg.errorsPerSecond) {
+				if (high) {
 					f.end = now;
 				}
+			}
+			// Quiet seconds between the closed one and now.
+			const auto gap = std::min<std::int64_t>(second - t.second - 1, WindowSeconds());
+			for (std::int64_t i = 0; i < gap; ++i) {
+				Push(t, 0);
 			}
 		}
 		t.second = second;
@@ -164,7 +198,9 @@ namespace rff
 			Roll(t, k.first, k.second, second, now);
 			if (t.flagged && second - t.lastHighSecond >= clear) {
 				t.flagged = false;
-				t.consecutiveHigh = 0;
+				t.window.clear();
+				t.windowSum = 0;
+				t.peak = 0;
 				--_activeCount[static_cast<std::size_t>(k.second)];
 				if (t.flagIndex < _history.size()) {
 					auto& f = _history[t.flagIndex];
@@ -279,7 +315,7 @@ namespace rff
 		std::lock_guard lock(_mutex);
 		const auto now = Clock::now();
 		const bool enforce = Mode() == CoalesceMode::Enforce;
-		std::string r = std::format("Runaway throttle ({}, flag at {} handler errors/s for {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
+		std::string r = std::format("Runaway throttle ({}, flag at avg {} handler errors/s over {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
 			CoalesceModeName(Mode()), _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
