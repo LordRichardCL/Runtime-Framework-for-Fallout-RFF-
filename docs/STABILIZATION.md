@@ -148,6 +148,12 @@ Some error loops are known and accepted: a mod you're working on, a merged or re
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
 
+## Findings from the seventh in-game session (0.10.3, new game, runaway throttle on DryRun)
+
+- **No runaway was flagged, correctly:** the SS2 OnHit loop barely ran in this new game (151 errors in 55 minutes, never more than 10 in one second). Replaying the log at 10/s or 20/s flags nothing either.
+- **The self-test reported 19/20** because the actor scan found 0 actors during the new-game intro, before the player is in any cell. Since 0.10.4 that counts as a pass with a note.
+- **145 script classes are missing** ("Cannot open store for class ..., missing file?"). The forms they're attached to cluster on two plugin indexes, 0x42 and 0xD9 (`Dummy_Plugin_18.esp`), with scripts from many different mods. That suggests compiled (Multiplexer) plugins whose original archives (`<Plugin> - Main.ba2`) the engine no longer loads, because it only loads archives named after an active plugin. Affected startup quests include menu installers (`TU3SD4Y_MenuInstallerQuest`, `WorkshopMenuInjector`), init and updater quests (`CrusaderPistol_InitQuest`, `vcHGS002FO4_UpdaterQuest04`, `RWRStartQuestTrigger`); those never run their setup.
+
 ## Findings from the sixth in-game session (0.10.2, runaway throttle on DryRun, game INI 2.4/2.4 ms)
 
 - **The throttle never flagged the SS2 `followermanager` OnHit loop, although the loop ran.** The Papyrus log has 6,591 `None: is not a valid OnHit target` errors from its `OnHit` handler, spread over 454 seconds. They come in bursts of about 10 per hit: per-second counts of 10 to 40 with quiet seconds in between. The rule then was 20/s in each of 10 seconds in a row; the longest such run was 8 s. Replaying this log through the detector: the old rule flags twice for about 60 s in total, while the 0.10.3 rule (average 10/s over 10 s, errors in at least half the seconds) flags it 7 s after the loop starts and covers about 750 s. The only other OnHit handlers with errors (`CF_Combat_Script` 23, `BlockingOverhaul_Script` 1) stay far below it.

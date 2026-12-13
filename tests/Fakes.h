@@ -159,7 +159,7 @@ namespace rfftest
 		void CaptureWorldFacts(rff::FactSet& out) override
 		{
 			out.Set("world.hour", 13.5f);
-			out.Set("world.cell", rff::FormRef{ 0x0001F2A3 });
+			out.Set("world.cell", rff::FormRef{ cell });
 			out.Set("player.level", playerLevel);
 		}
 
@@ -167,6 +167,7 @@ namespace rfftest
 		std::unordered_map<rff::FormID, std::vector<rff::FormID>> keywords;
 		std::unordered_map<rff::FormID, std::vector<std::pair<rff::FormID, std::int32_t>>> inventories;
 		std::int32_t playerLevel{ 20 };
+		rff::FormID cell{ 0x0001F2A3 };  // 0: player not in a cell yet (new game intro)
 		int captures{ 0 };
 		int keywordLoads{ 0 };
 	};

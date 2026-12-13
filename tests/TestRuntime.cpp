@@ -305,6 +305,25 @@ TEST_CASE("SelfTest: reports failures when the game side is broken")
 	CHECK(text.find("[PASS] event bus round trip") != std::string::npos);
 }
 
+TEST_CASE("SelfTest: no loaded actors is a pass before the player is in a cell (new game intro)")
+{
+	Harness h;
+	h.runtime.OnDataLoaded();
+	for (const rff::FormID cell : { rff::FormID{ 0 }, rff::FormID{ 0x1F2A3 } }) {
+		h.world.cell = cell;
+		h.world.actors.clear();  // the scan finds nothing either way
+		std::optional<SelfTestReport> report;
+		RunSelfTest(h.runtime, {}, [&](const SelfTestReport& r) { report = r; });
+		CHECK(h.Until([&] { return report.has_value(); }));
+		const auto text = report->Format();
+		if (cell == 0) {
+			CHECK(text.find("[PASS] loaded actor scan: 0 loaded actors (player not in a cell yet") != std::string::npos);
+		} else {
+			CHECK(text.find("[FAIL] loaded actor scan: 0 loaded actors") != std::string::npos);
+		}
+	}
+}
+
 TEST_CASE("Status: indicator text and health levels")
 {
 	Harness h;

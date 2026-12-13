@@ -86,10 +86,14 @@ namespace rff
 			r.Add("player snapshot", p && p->isPlayer && p->level > 0,
 				p ? std::format("level {}, health {:.0f}%, {} keywords, race {:#x}", p->level, p->healthPct * 100.0f, p->keywords.size(), p->race)
 				  : "CaptureActor(player) failed");
-			const auto actors = svc.world->CaptureLoadedActors();
-			r.Add("loaded actor scan", !actors.empty(), std::format("{} loaded actors", actors.size()));
 			FactSet facts;
 			svc.world->CaptureWorldFacts(facts);
+			const auto actors = svc.world->CaptureLoadedActors();
+			// A new game's intro runs before the player is in any cell: nothing to scan yet.
+			const bool noCell = facts.Find("world.cell") && facts.Get("world.cell").AsForm(0) == 0;
+			r.Add("loaded actor scan", !actors.empty() || noCell,
+				actors.empty() && noCell ? std::string("0 loaded actors (player not in a cell yet; new game intro)")
+										 : std::format("{} loaded actors", actors.size()));
 			r.Add("world facts", facts.Find("world.cell") && facts.Find("player.level"),
 				std::format("cell {}, hour {:.1f}", facts.Get("world.cell").AsString(), facts.Get("world.hour").AsFloat(-1.0f)));
 			const auto inv = svc.world->GetInventory(kPlayerRef);
