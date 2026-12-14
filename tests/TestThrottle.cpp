@@ -305,3 +305,20 @@ sRunawayThrottle = Alternate
 	CHECK(rt.Throttle().Alternating());
 	CHECK(rt.Throttle().Mode() == CoalesceMode::DryRun);
 }
+
+TEST_CASE("Throttle: the report says how close an unflagged script came (seventh/eighth sessions)")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;  // defaults: avg 10/s over 10 s
+	auto r = RunawayThrottle(c);
+	const auto t = Clock::now();
+	// The eighth session: 90 + 20 errors in two seconds, then quiet. Must not flag.
+	Loop(r, "simsettlementsv2:quests:followermanager", 90, 1, t);
+	Loop(r, "simsettlementsv2:quests:followermanager", 20, 1, t + 1s);
+	Loop(r, "Other", 3, 1, t + 2s);
+	r.Tick(t + 20s);
+	CHECK(!r.Active(GatedEvent::Hit, t + 20s));
+	const auto rep = r.Report();
+	CHECK(rep.find("no runaway scripts") != std::string::npos);
+	CHECK(rep.find("closest to flagging: simsettlementsv2:quests:followermanager (OnHit) avg 11.0 errors/s over 10 s, errors in 2 of those seconds (flags at avg 10/s, errors in 5+)") != std::string::npos);
+}

@@ -148,5 +148,13 @@ namespace rff
 			std::uint32_t episodes{ 0 };       // flags that started in this mode
 		};
 		std::array<ModeTotals, 3> _byMode{};  // indexed by CoalesceMode
+		struct NearMiss
+		{
+			std::string script;
+			GatedEvent event{ GatedEvent::Hit };
+			std::uint32_t windowSum{ 0 };   // highest window total that did not flag
+			std::uint32_t busySeconds{ 0 }; // seconds with errors in that window
+		};
+		NearMiss _closest;  // tuning aid: how close an unflagged script came
 	};
 }

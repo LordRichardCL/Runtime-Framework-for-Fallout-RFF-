@@ -150,6 +150,10 @@ Some error loops are known and accepted: a mod you're working on, a merged or re
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
 
+## Findings from the eighth in-game session (0.11.0, Alternate, ended by an unrelated crash)
+
+- **No runaway flagged, correctly.** The SS2 OnHit loop came in two bursts: 110 errors in 2 s (22:24:14), then 60 over 6 s. The busiest window averaged 11/s but had errors in only 2 of its 10 seconds, so the one-burst rule held it back. Since 0.11.1 the report prints this as "closest to flagging", so near misses can be read without replaying the Papyrus log.
+
 ## Findings from the seventh in-game session (0.10.3, new game, runaway throttle on DryRun)
 
 - **No runaway was flagged, correctly:** the SS2 OnHit loop barely ran in this new game (151 errors in 55 minutes, never more than 10 in one second). Replaying the log at 10/s or 20/s flags nothing either.

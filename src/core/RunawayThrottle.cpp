@@ -138,6 +138,11 @@ namespace rff
 			const bool high = WindowHigh(t);
 			if (high) {
 				t.lastHighSecond = t.second;
+			} else if (!t.flagged && t.windowSum > _closest.windowSum) {
+				_closest.script = key;
+				_closest.event = ev;
+				_closest.windowSum = t.windowSum;
+				_closest.busySeconds = static_cast<std::uint32_t>(std::count_if(t.window.begin(), t.window.end(), [](auto n) { return n > 0; }));
 			}
 			if (!t.flagged && high) {
 				// Alternate A/B: a flag that starts while nothing else is flagged
@@ -335,8 +340,16 @@ namespace rff
 		const bool enforce = Mode() == CoalesceMode::Enforce;
 		std::string r = std::format("Runaway throttle ({}{}, flag at avg {} handler errors/s over {:.0f} s, {:.1f} deliveries/s per target while flagged): ",
 			CoalesceModeName(Mode()), Alternating() ? " now, Alternate A/B" : "", _cfg.errorsPerSecond, Secs(_cfg.sustain), _cfg.perTargetPerSecond);
+		std::string closest;
+		if (_closest.windowSum > 0) {
+			const auto n = WindowSeconds();
+			closest = std::format("  closest to flagging: {} ({}) avg {:.1f} errors/s over {} s, errors in {} of those seconds (flags at avg {}/s, errors in {}+)\n",
+				_closest.script, GatedEventName(_closest.event), static_cast<double>(_closest.windowSum) / n, n, _closest.busySeconds,
+				_cfg.errorsPerSecond, (n + 1) / 2);
+		}
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
+			r += closest;
 			return r;
 		}
 		r += std::format("{} flagged; {} deliveries while flagged, {} {}\n", _stats.flags, _stats.considered, enforce ? _stats.limited : _stats.wouldLimit,
@@ -359,6 +372,7 @@ namespace rff
 		if (!byMode.empty()) {
 			r += std::format("  while flagged, by mode: {}  (lower on Enforce = the throttle helps)\n", byMode);
 		}
+		r += closest;
 		return r;
 	}
 }
