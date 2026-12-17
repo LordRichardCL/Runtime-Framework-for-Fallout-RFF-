@@ -339,3 +339,41 @@ TEST_CASE("Throttle: a spell that ends in quiet still flags; a later hit flags w
 	CHECK_EQ(r.Stats().flags, 1u);
 	CHECK(r.Active(GatedEvent::Hit, t + 10s));
 }
+
+TEST_CASE("Throttle: A/B report gives errors per hit for each mode")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;
+	c.alternate = true;
+	auto r = RunawayThrottle(c);
+	auto t = Clock::now();
+	// Episode 1 (DryRun): flag, then 10 hits on one target, 10 errors each.
+	Loop(r, "A", 20, 10, t);
+	t += 11s;
+	for (int i = 0; i < 10; ++i) {
+		const auto at = t + std::chrono::milliseconds(i * 100);
+		CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, at));
+		for (int e = 0; e < 10; ++e) {
+			r.OnHandlerError("A", GatedEvent::Hit, at);
+		}
+	}
+	r.Tick(t + 60s);
+	CHECK(!r.Active(GatedEvent::Hit, t + 60s));
+	// Episode 2 (Enforce): same 10 hits in 1 s; only the delivered ones error.
+	t += 100s;
+	Loop(r, "A", 20, 10, t);
+	t += 11s;
+	CHECK(r.Mode() == CoalesceMode::Enforce);
+	for (int i = 0; i < 10; ++i) {
+		const auto at = t + std::chrono::milliseconds(i * 100);
+		if (r.Admit(GatedEvent::Hit, 0xA1, true, at)) {
+			for (int e = 0; e < 10; ++e) {
+				r.OnHandlerError("A", GatedEvent::Hit, at);
+			}
+		}
+	}
+	const auto rep = r.Report();
+	CHECK(rep.find("errors per hit (10 hits, 7 would be held back)") != std::string::npos);
+	CHECK(rep.find("errors per hit (10 hits, 7 held back)") != std::string::npos);
+	CHECK(rep.find("fewer errors per hit on Enforce") != std::string::npos);
+}

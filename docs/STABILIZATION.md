@@ -139,7 +139,7 @@ The in-game data showed what actually costs VM time on a big modlist: not event 
 | Precision | The script is identified exactly. The *limit*, though, applies per target: the engine's registration lists are opaque in CommonLibF4, so RFF can't deliver to one receiver and not another. Other scripts registered on the same target are spread out too, but only while a runaway is flagged |
 | Opt-outs | `sRunawayExcludeScripts` (never flagged). `sIgnoreErrorScripts` doesn't exclude anything from this; it only hides a script from the error rate |
 | Measured first | `DryRun` flags and reports how many deliveries it would hold back, but holds none |
-| Judged by outcome | Each flag reports **average errors per second while flagged**. Compare a DryRun session with an Enforce session: lower on Enforce means the throttle reduced the loop |
+| Judged by outcome | The report compares DryRun and Enforce while flagged, by **errors per hit** (the fair number: it evens out how big each fight was) and errors per second. Fewer errors per hit on Enforce means the throttle reduced the loop |
 | Visible | The indicator shows `runaway N` (DryRun) or `throttling N` (Enforce) while scripts are flagged |
 | Same-session A/B | `cgf "RFF:Runtime.SetRunawayThrottleMode" "Enforce"` (or `"DryRun"`) switches mode mid-game. The report then gives errors/s while flagged **per mode**, which removes the save-to-save noise of comparing two sessions |
 | Where it can't help | Error loops not driven by these two events (e.g. a timer or a quest loop) are reported, not throttled |

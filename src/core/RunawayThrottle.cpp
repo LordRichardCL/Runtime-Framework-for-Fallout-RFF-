@@ -276,6 +276,8 @@ namespace rff
 			return true;  // fast path: nothing flagged for this event
 		}
 		++_stats.considered;
+		auto& byMode = _byMode[static_cast<std::size_t>(Mode())];
+		++byMode.hits;
 		if (_buckets.size() >= _cfg.maxTargets) {
 			_buckets.clear();  // only makes the throttle more permissive
 		}
@@ -293,9 +295,11 @@ namespace rff
 		}
 		if (Mode() == CoalesceMode::Enforce) {
 			++_stats.limited;
+			++byMode.heldBack;
 			return false;
 		}
 		++_stats.wouldLimit;
+		++byMode.heldBack;
 		return true;
 	}
 
@@ -372,10 +376,15 @@ namespace rff
 			if (b.flaggedSeconds > 0) {
 				byMode += std::format("{}{} {:.1f} errors/s over {} s ({} flag{})", byMode.empty() ? "" : " | ", CoalesceModeName(m),
 					static_cast<double>(b.errors) / static_cast<double>(b.flaggedSeconds), b.flaggedSeconds, b.episodes, b.episodes == 1 ? "" : "s");
+				if (b.hits > 0) {
+					// Per hit evens out fight size: the fairer A/B number.
+					byMode += std::format(", {:.1f} errors per hit ({} {}, {} {})", static_cast<double>(b.errors) / static_cast<double>(b.hits), b.hits, b.hits == 1 ? "hit" : "hits", b.heldBack,
+						m == CoalesceMode::Enforce ? "held back" : "would be held back");
+				}
 			}
 		}
 		if (!byMode.empty()) {
-			r += std::format("  while flagged, by mode: {}  (lower on Enforce = the throttle helps)\n", byMode);
+			r += std::format("  while flagged, by mode: {}  (fewer errors per hit on Enforce = the throttle helps)\n", byMode);
 		}
 		r += closest;
 		return r;

@@ -146,6 +146,8 @@ namespace rff
 			std::uint64_t errors{ 0 };         // handler errors from flagged scripts
 			std::int64_t flaggedSeconds{ 0 };  // script-seconds spent flagged
 			std::uint32_t episodes{ 0 };       // flags that started in this mode
+			std::uint64_t hits{ 0 };           // deliverable events seen while flagged
+			std::uint64_t heldBack{ 0 };       // held back (Enforce) / would be (DryRun)
 		};
 		std::array<ModeTotals, 3> _byMode{};  // indexed by CoalesceMode
 		struct NearMiss
