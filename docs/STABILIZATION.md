@@ -150,6 +150,15 @@ Some error loops are known and accepted: a mod you're working on, a merged or re
 
 Errors above the parse cap (`iMaxLogParsePerSecond`) carry no text, so they can't be attributed one by one. The ignored share of each second is estimated from the share among the analysed messages, and the report shows it as `+N/s from ignored scripts`.
 
+## Findings from the ninth in-game session (0.11.1, Alternate)
+
+- **The first real flag:** `followermanager` was flagged at 20:59:53 (episode 1, DryRun) and cleared at 21:00:14. The loop is one fight's worth: 360 errors between 20:59:31 and 21:00:05, then 40 more at 21:07. While flagged, 7 of 36 OnHit deliveries would have been held back.
+- **Two detection bugs, fixed in 0.11.2:**
+  - The window was judged only when its last busy second closed. If the spell began in the second a flag cleared (or on a fresh track), it held 9 seconds then, and the quiet seconds that would have completed it were added after the check. The fight's main spell (about 200 errors over 9 s, shown as "closest to flagging: avg 20.0 errors/s, errors in 9 of those seconds") never flagged. Seconds not yet in the window now count as quiet, so the window is judged as soon as its errors are in.
+  - Finished seconds closed only on the next error or the 10 s maintenance tick, so a flag could start up to 10 s after the spell. OnHit deliveries now close them (at most once a second): the flag starts on the next hit.
+  - Idle scripts are now actually dropped from tracking (the check never fired before).
+- Replaying the session through 0.11.2 flags the fight at its start and covers it until the loop stops.
+
 ## Findings from the eighth in-game session (0.11.0, Alternate, ended by an unrelated crash)
 
 - **No runaway flagged, correctly.** The SS2 OnHit loop came in two bursts: 110 errors in 2 s (22:24:14), then 60 over 6 s. The busiest window averaged 11/s but had errors in only 2 of its 10 seconds, so the one-burst rule held it back. Since 0.11.1 the report prints this as "closest to flagging", so near misses can be read without replaying the Papyrus log.

@@ -322,3 +322,20 @@ TEST_CASE("Throttle: the report says how close an unflagged script came (seventh
 	CHECK(rep.find("no runaway scripts") != std::string::npos);
 	CHECK(rep.find("closest to flagging: simsettlementsv2:quests:followermanager (OnHit) avg 11.0 errors/s over 10 s, errors in 2 of those seconds (flags at avg 10/s, errors in 5+)") != std::string::npos);
 }
+
+TEST_CASE("Throttle: a spell that ends in quiet still flags; a later hit flags without waiting for the tick (ninth session)")
+{
+	// Ninth session: 9 busy seconds averaging ~20/s, then the errors stopped.
+	// The window was judged only when the last busy second closed, while it held
+	// 9 seconds, and the quiet seconds were added after that check: never flagged.
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;  // avg 10/s over 10 s
+	auto r = RunawayThrottle(c);
+	const auto t = Clock::now();
+	Loop(r, "simsettlementsv2:quests:followermanager", 20, 9, t);
+	// No more errors: the next hit, 1 s later, closes the last second and flags
+	// without waiting for the 10 s maintenance tick.
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t + 10s));  // DryRun: still delivered
+	CHECK_EQ(r.Stats().flags, 1u);
+	CHECK(r.Active(GatedEvent::Hit, t + 10s));
+}

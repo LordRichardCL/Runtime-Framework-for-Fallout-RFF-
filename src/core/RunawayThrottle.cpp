@@ -114,8 +114,10 @@ namespace rff
 		// Average over the full window at the rate, with errors in at least half of
 		// its seconds: a runaway handler fails on every hit (bursty, ~10 per hit),
 		// while one burst (a stack dump, a load) must not flag on its own.
+		// Seconds not yet in the window count as quiet (zero), so a window is
+		// judged as soon as its errors are in, whether or not it has filled.
 		const auto n = WindowSeconds();
-		if (t.window.size() < n || t.windowSum < _cfg.errorsPerSecond * n) {
+		if (t.windowSum < _cfg.errorsPerSecond * n) {
 			return false;
 		}
 		const auto busy = static_cast<std::uint32_t>(std::count_if(t.window.begin(), t.window.end(), [](auto c) { return c > 0; }));
@@ -232,7 +234,11 @@ namespace rff
 				log::info("Stabilization: runaway script {} quiet for {} s; {} deliveries back to normal", k.first, clear, GatedEventName(k.second));
 			}
 		}
-		std::erase_if(_tracks, [&](const auto& kv) { return !kv.second.flagged && second - kv.second.second > 120; });
+		// Drop idle scripts: unflagged, and the whole window has gone quiet.
+		std::erase_if(_tracks, [&](const auto& kv) {
+			const auto& t = kv.second;
+			return !t.flagged && t.count == 0 && t.windowSum == 0 && second - t.lastHighSecond > 120;
+		});
 	}
 
 	void RunawayThrottle::Tick(TimePoint now)
@@ -260,15 +266,14 @@ namespace rff
 			return true;
 		}
 		std::lock_guard lock(_mutex);
-		if (_activeCount[static_cast<std::size_t>(event)] == 0) {
-			return true;  // fast path: nothing flagged for this event
-		}
+		// Close finished seconds at most once a second: flags start (and clear) on
+		// the next hit instead of waiting for the 10 s maintenance tick.
 		if (now - _lastExpire >= std::chrono::seconds(1)) {
 			_lastExpire = now;
 			ExpireLocked(now);
-			if (_activeCount[static_cast<std::size_t>(event)] == 0) {
-				return true;
-			}
+		}
+		if (_activeCount[static_cast<std::size_t>(event)] == 0) {
+			return true;  // fast path: nothing flagged for this event
 		}
 		++_stats.considered;
 		if (_buckets.size() >= _cfg.maxTargets) {
