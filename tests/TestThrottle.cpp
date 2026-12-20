@@ -285,8 +285,8 @@ TEST_CASE("Throttle: Alternate switches DryRun / Enforce per flag episode; a con
 	}
 	const auto rep = r.Report();
 	CHECK(rep.find("Alternate A/B") != std::string::npos);
-	CHECK(rep.find("(2 flags)") != std::string::npos);  // DryRun
-	CHECK(rep.find("(1 flag)") != std::string::npos);   // Enforce
+	CHECK(rep.find("(2 episodes)") != std::string::npos);  // DryRun
+	CHECK(rep.find("(1 episode)") != std::string::npos);   // Enforce
 	std::string msg;
 	CHECK(r.SetMode(CoalesceMode::Enforce, msg, t));
 	CHECK(!r.Alternating());
@@ -320,7 +320,7 @@ TEST_CASE("Throttle: the report says how close an unflagged script came (seventh
 	CHECK(!r.Active(GatedEvent::Hit, t + 20s));
 	const auto rep = r.Report();
 	CHECK(rep.find("no runaway scripts") != std::string::npos);
-	CHECK(rep.find("closest to flagging: simsettlementsv2:quests:followermanager (OnHit) avg 11.0 errors/s over 10 s, errors in 2 of those seconds (flags at avg 10/s, errors in 5+)") != std::string::npos);
+	CHECK(rep.find("closest to flagging: simsettlementsv2:quests:followermanager (OnHit) avg 11.0 errors/s over 10 s, errors in 2 of those seconds (flags at avg 10/s, errors in 3+)") != std::string::npos);
 }
 
 TEST_CASE("Throttle: a spell that ends in quiet still flags; a later hit flags without waiting for the tick (ninth session)")
@@ -376,4 +376,57 @@ TEST_CASE("Throttle: A/B report gives errors per hit for each mode")
 	CHECK(rep.find("errors per hit (10 hits, 7 would be held back)") != std::string::npos);
 	CHECK(rep.find("errors per hit (10 hits, 7 held back)") != std::string::npos);
 	CHECK(rep.find("fewer errors per hit on Enforce") != std::string::npos);
+}
+
+TEST_CASE("Throttle: a known runaway re-flags on its next burst's first second (tenth session)")
+{
+	for (const bool reflag : { true, false }) {
+		RunawayThrottleConfig c;
+		c.mode = CoalesceMode::Enforce;  // avg 10/s over 10 s
+		c.reflagKnown = reflag;
+		auto r = RunawayThrottle(c);
+		const auto t = Clock::now();
+		// Burst 1 (22:45:41): 507 errors in 4 s, then one more second of errors.
+		const int burst1[] = { 120, 169, 130, 88, 13 };
+		int s = 0;
+		for (int n : burst1) {
+			Loop(r, "followersscript", n, 1, t + std::chrono::seconds(s++));
+		}
+		CHECK(r.Active(GatedEvent::Hit, t + 6s));
+		r.Tick(t + 60s);
+		CHECK(!r.Active(GatedEvent::Hit, t + 60s));
+		// Burst 2 (22:47:43): ~13 errors per hit, one hit a second.
+		const auto t2 = t + 120s;
+		Loop(r, "followersscript", 13, 1, t2);
+		const bool flaggedNow = !r.Admit(GatedEvent::Hit, 0xA1, true, t2 + 1100ms) || r.Active(GatedEvent::Hit, t2 + 1100ms);
+		CHECK(flaggedNow == reflag);
+		CHECK_EQ(r.Stats().flags, reflag ? 2u : 1u);
+	}
+}
+
+TEST_CASE("Throttle: Alternate alternates per episode when two scripts flag together (tenth session)")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;
+	c.alternate = true;
+	auto r = RunawayThrottle(c);
+	auto t = Clock::now();
+	// Each hit fails in both followersscript and SS2 followermanager.
+	const CoalesceMode expected[] = { CoalesceMode::DryRun, CoalesceMode::Enforce, CoalesceMode::DryRun, CoalesceMode::Enforce };
+	for (const auto want : expected) {
+		for (int s = 0; s < 4; ++s) {
+			const auto at = t + std::chrono::seconds(s);
+			Loop(r, "followersscript", 40, 1, at);
+			Loop(r, "simsettlementsv2:quests:followermanager", 20, 1, at);
+		}
+		CHECK(r.Active(GatedEvent::Hit, t + 5s));
+		CHECK(r.Mode() == want);
+		r.Tick(t + 60s);
+		CHECK(!r.Active(GatedEvent::Hit, t + 60s));
+		t += 100s;
+	}
+	const auto rep = r.Report();
+	CHECK(rep.find("DryRun") != std::string::npos);
+	CHECK(rep.find("(2 episodes)") != std::string::npos);
+	CHECK(rep.find("Enforce") != std::string::npos);
 }

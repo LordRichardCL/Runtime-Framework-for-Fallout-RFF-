@@ -109,11 +109,17 @@ namespace rff
 		}
 	}
 
+	std::uint32_t RunawayThrottle::MinBusySeconds() const noexcept
+	{
+		// 3 of 10: a fight burst (4-6 s) flags; one spike (1-2 s) doesn't.
+		return std::max<std::uint32_t>(1, (WindowSeconds() * 3 + 9) / 10);
+	}
+
 	bool RunawayThrottle::WindowHigh(const Track& t) const
 	{
-		// Average over the full window at the rate, with errors in at least half of
-		// its seconds: a runaway handler fails on every hit (bursty, ~10 per hit),
-		// while one burst (a stack dump, a load) must not flag on its own.
+		// Average over the full window at the rate, with errors in at least 3 of its
+		// 10 seconds: a runaway handler fails on every hit (~10 per hit, in bursts
+		// of a few seconds per fight moment), while one spike must not flag alone.
 		// Seconds not yet in the window count as quiet (zero), so a window is
 		// judged as soon as its errors are in, whether or not it has filled.
 		const auto n = WindowSeconds();
@@ -121,7 +127,7 @@ namespace rff
 			return false;
 		}
 		const auto busy = static_cast<std::uint32_t>(std::count_if(t.window.begin(), t.window.end(), [](auto c) { return c > 0; }));
-		return busy * 2 >= n;
+		return busy >= MinBusySeconds();
 	}
 
 	void RunawayThrottle::Roll(Track& t, const std::string& key, GatedEvent ev, std::int64_t second, TimePoint now)
@@ -137,7 +143,9 @@ namespace rff
 		if (t.second >= 0) {
 			Push(t, t.count);
 			t.peak = std::max(t.peak, t.count);
-			const bool high = WindowHigh(t);
+			const bool known = _cfg.reflagKnown && _known.contains({ key, ev });
+			const bool reflag = known && !t.flagged && t.count >= _cfg.errorsPerSecond;
+			const bool high = WindowHigh(t) || reflag;
 			if (high) {
 				t.lastHighSecond = t.second;
 			} else if (!t.flagged && t.windowSum > _closest.windowSum) {
@@ -153,12 +161,18 @@ namespace rff
 				for (auto n : _activeCount) {
 					active += n;
 				}
-				if (Alternating() && active == 0) {
-					const auto m = (_stats.flags % 2 == 0) ? CoalesceMode::DryRun : CoalesceMode::Enforce;
-					_mode.store(m, std::memory_order_relaxed);
+				// An episode is a stretch with something flagged; scripts that fire
+				// together (two OnHit handlers on one hit) share it.
+				if (active == 0) {
+					if (Alternating()) {
+						const auto m = (_episodes % 2 == 0) ? CoalesceMode::DryRun : CoalesceMode::Enforce;
+						_mode.store(m, std::memory_order_relaxed);
+					}
+					++_episodes;
+					++_byMode[static_cast<std::size_t>(Mode())].episodes;
 				}
 				t.flagged = true;
-				++_byMode[static_cast<std::size_t>(Mode())].episodes;
+				_known.insert({ key, ev });
 				++_activeCount[static_cast<std::size_t>(ev)];
 				++_stats.flags;
 				RunawayFlag f;
@@ -171,10 +185,17 @@ namespace rff
 					_history.pop_front();
 				}
 				t.flagIndex = _history.size() - 1;
-				log::warn("Stabilization: runaway script {} (avg {:.1f} errors/s from its {} handler over {} s, peak {}/s); {} deliveries limited to {:.1f}/s per target{}{}",
-					key, static_cast<double>(t.windowSum) / WindowSeconds(), GatedEventName(ev), WindowSeconds(), t.peak, GatedEventName(ev), _cfg.perTargetPerSecond,
-					Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "",
-					Alternating() ? std::format(" [Alternate A/B: episode {} on {}]", _stats.flags, CoalesceModeName(Mode())) : std::string());
+				if (reflag) {
+					log::warn("Stabilization: runaway script {} is back ({} errors in 1 s from its {} handler; flagged before, so no 10 s wait); {} deliveries limited to {:.1f}/s per target{}{}",
+						key, t.count, GatedEventName(ev), GatedEventName(ev), _cfg.perTargetPerSecond,
+						Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "",
+						Alternating() ? std::format(" [Alternate A/B: episode {} on {}]", _episodes, CoalesceModeName(Mode())) : std::string());
+				} else {
+					log::warn("Stabilization: runaway script {} (avg {:.1f} errors/s from its {} handler over {} s, peak {}/s); {} deliveries limited to {:.1f}/s per target{}{}",
+						key, static_cast<double>(t.windowSum) / WindowSeconds(), GatedEventName(ev), WindowSeconds(), t.peak, GatedEventName(ev), _cfg.perTargetPerSecond,
+						Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "",
+						Alternating() ? std::format(" [Alternate A/B: episode {} on {}]", _episodes, CoalesceModeName(Mode())) : std::string());
+				}
 			}
 			if (t.flagged && t.flagIndex < _history.size()) {
 				auto& f = _history[t.flagIndex];
@@ -354,7 +375,7 @@ namespace rff
 			const auto n = WindowSeconds();
 			closest = std::format("  closest to flagging: {} ({}) avg {:.1f} errors/s over {} s, errors in {} of those seconds (flags at avg {}/s, errors in {}+)\n",
 				_closest.script, GatedEventName(_closest.event), static_cast<double>(_closest.windowSum) / n, n, _closest.busySeconds,
-				_cfg.errorsPerSecond, (n + 1) / 2);
+				_cfg.errorsPerSecond, MinBusySeconds());
 		}
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
@@ -374,7 +395,7 @@ namespace rff
 		for (const auto m : { CoalesceMode::DryRun, CoalesceMode::Enforce }) {
 			const auto& b = _byMode[static_cast<std::size_t>(m)];
 			if (b.flaggedSeconds > 0) {
-				byMode += std::format("{}{} {:.1f} errors/s over {} s ({} flag{})", byMode.empty() ? "" : " | ", CoalesceModeName(m),
+				byMode += std::format("{}{} {:.1f} errors/s over {} s ({} episode{})", byMode.empty() ? "" : " | ", CoalesceModeName(m),
 					static_cast<double>(b.errors) / static_cast<double>(b.flaggedSeconds), b.flaggedSeconds, b.episodes, b.episodes == 1 ? "" : "s");
 				if (b.hits > 0) {
 					// Per hit evens out fight size: the fairer A/B number.

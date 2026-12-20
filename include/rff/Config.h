@@ -132,6 +132,7 @@ namespace rff
 			std::uint32_t runawaySustainSeconds{ 10 };
 			std::uint32_t runawayClearSeconds{ 30 };
 			float runawayTargetRate{ 2.0f };
+			bool runawayReflagKnown{ true };  // a script flagged once re-flags on its next busy second
 			std::string runawayExcludeScripts;
 			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm
 		} stabilization;

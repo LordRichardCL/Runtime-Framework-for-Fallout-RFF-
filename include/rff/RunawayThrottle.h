@@ -22,6 +22,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -53,6 +54,10 @@ namespace rff
 		// sRunawayThrottle = Alternate: each new flag switches between DryRun and
 		// Enforce (first DryRun), so one session gives a balanced A/B comparison.
 		bool alternate{ false };
+		// Loops come in short bursts (one fight moment: 2-6 s). The first flag can
+		// only land as a burst ends, so a script flagged once is remembered and
+		// re-flags on its next second with errorsPerSecond errors (about one hit).
+		bool reflagKnown{ true };
 	};
 
 	struct RunawayFlag
@@ -127,6 +132,7 @@ namespace rff
 		void Roll(Track& t, const std::string& key, GatedEvent ev, std::int64_t second, TimePoint now);  // caller holds _mutex
 		[[nodiscard]] std::uint32_t WindowSeconds() const noexcept;
 		[[nodiscard]] bool WindowHigh(const Track& t) const;
+		[[nodiscard]] std::uint32_t MinBusySeconds() const noexcept;
 		void ExpireLocked(TimePoint now);
 		std::int64_t SecondOf(TimePoint now);
 
@@ -137,6 +143,8 @@ namespace rff
 		std::map<std::pair<std::string, GatedEvent>, Track> _tracks;  // (lower-case script, event)
 		std::unordered_map<std::uint64_t, Bucket> _buckets;             // (event, target)
 		std::deque<RunawayFlag> _history;
+		std::set<std::pair<std::string, GatedEvent>> _known;
+		std::uint32_t _episodes{ 0 };  // stretches with something flagged  // flagged at least once this session
 		std::uint32_t _activeCount[static_cast<std::size_t>(GatedEvent::Count)]{};
 		RunawayStats _stats;
 		std::atomic<CoalesceMode> _mode{ CoalesceMode::Off };
@@ -145,7 +153,7 @@ namespace rff
 		{
 			std::uint64_t errors{ 0 };         // handler errors from flagged scripts
 			std::int64_t flaggedSeconds{ 0 };  // script-seconds spent flagged
-			std::uint32_t episodes{ 0 };       // flags that started in this mode
+			std::uint32_t episodes{ 0 };       // episodes (stretches with something flagged) in this mode
 			std::uint64_t hits{ 0 };           // deliverable events seen while flagged
 			std::uint64_t heldBack{ 0 };       // held back (Enforce) / would be (DryRun)
 		};

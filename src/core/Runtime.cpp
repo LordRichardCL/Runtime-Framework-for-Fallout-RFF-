@@ -37,6 +37,7 @@ namespace rff
 			c.sustain = std::chrono::seconds(st.runawaySustainSeconds);
 			c.clear = std::chrono::seconds(st.runawayClearSeconds);
 			c.perTargetPerSecond = st.runawayTargetRate;
+			c.reflagKnown = st.runawayReflagKnown;
 			c.excludeScripts = IgnoreList(st.runawayExcludeScripts);
 			return c;
 		}
