@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "rff/Json.h"
 #include "rff/Log.h"
 
 namespace rff
@@ -18,6 +19,90 @@ namespace rff
 		const auto until = active ? now : end;
 		const double s = Secs(until - start);
 		return s >= 1.0 ? static_cast<double>(errorsWhileFlagged) / s : 0.0;
+	}
+
+	void RunawayThrottle::Remember(const std::vector<KnownRunaway>& known)
+	{
+		std::lock_guard lock(_mutex);
+		for (auto k : known) {
+			k.script = ToLower(k.script);
+			k.fromEarlierSession = true;
+			auto [it, inserted] = _known.try_emplace({ k.script, k.event }, k);
+			if (!inserted) {
+				it->second.flags = std::max(it->second.flags, k.flags);
+				it->second.lastFlagged = std::max(it->second.lastFlagged, k.lastFlagged);
+			}
+		}
+		++_knownVersion;
+	}
+
+	std::vector<KnownRunaway> RunawayThrottle::Known() const
+	{
+		std::lock_guard lock(_mutex);
+		std::vector<KnownRunaway> out;
+		out.reserve(_known.size());
+		for (const auto& [_, k] : _known) {
+			out.push_back(k);
+		}
+		return out;
+	}
+
+	std::uint64_t RunawayThrottle::KnownVersion() const
+	{
+		std::lock_guard lock(_mutex);
+		return _knownVersion;
+	}
+
+	std::string KnownRunawaysToJson(const std::vector<KnownRunaway>& known)
+	{
+		json::Array list;
+		for (const auto& k : known) {
+			json::Object o;
+			o.emplace_back("script", json::Str(k.script));
+			o.emplace_back("event", json::Str(std::string(GatedEventName(k.event))));
+			o.emplace_back("flags", json::Num(k.flags));
+			o.emplace_back("lastFlagged", json::Num(static_cast<double>(k.lastFlagged)));
+			list.emplace_back(std::move(o));
+		}
+		json::Object root;
+		root.emplace_back("schema", json::Num(1));
+		root.emplace_back("comment", json::Str("Scripts RFF caught in a runaway error loop; they re-flag on their first busy second. Delete this file to forget them."));
+		root.emplace_back("known", json::Value(std::move(list)));
+		return json::Write(json::Value(std::move(root)), 2) + "\n";
+	}
+
+	std::vector<KnownRunaway> KnownRunawaysFromJson(std::string_view text, std::int64_t nowUnix, std::uint32_t maxAgeDays)
+	{
+		std::vector<KnownRunaway> out;
+		json::Value root;
+		json::ParseError err;
+		if (!json::Parse(text, root, err) || root["schema"].AsNumber() != 1) {
+			return out;
+		}
+		const auto maxAge = static_cast<std::int64_t>(maxAgeDays) * 86400;
+		for (const auto& e : root["known"].AsArray()) {
+			KnownRunaway k;
+			k.script = ToLower(e["script"].AsString());
+			const auto& ev = e["event"].AsString();
+			if (k.script.empty()) {
+				continue;
+			}
+			if (IEquals(ev, GatedEventName(GatedEvent::Hit))) {
+				k.event = GatedEvent::Hit;
+			} else if (IEquals(ev, GatedEventName(GatedEvent::MagicEffect))) {
+				k.event = GatedEvent::MagicEffect;
+			} else {
+				continue;
+			}
+			k.flags = static_cast<std::uint32_t>(std::max(0.0, e["flags"].AsNumber()));
+			k.lastFlagged = static_cast<std::int64_t>(e["lastFlagged"].AsNumber());
+			if (nowUnix - k.lastFlagged > maxAge) {
+				continue;  // not seen for too long: the mod may have been fixed or removed
+			}
+			k.fromEarlierSession = true;
+			out.push_back(std::move(k));
+		}
+		return out;
 	}
 
 	std::uint32_t RunawayThrottle::ActiveCount() const
@@ -143,7 +228,9 @@ namespace rff
 		if (t.second >= 0) {
 			Push(t, t.count);
 			t.peak = std::max(t.peak, t.count);
-			const bool known = _cfg.reflagKnown && _known.contains({ key, ev });
+			const auto knownIt = _cfg.reflagKnown ? _known.find({ key, ev }) : _known.end();
+			const bool known = knownIt != _known.end();
+			const bool fromEarlier = known && knownIt->second.fromEarlierSession;
 			const bool reflag = known && !t.flagged && t.count >= _cfg.errorsPerSecond;
 			const bool high = WindowHigh(t) || reflag;
 			if (high) {
@@ -172,7 +259,15 @@ namespace rff
 					++_byMode[static_cast<std::size_t>(Mode())].episodes;
 				}
 				t.flagged = true;
-				_known.insert({ key, ev });
+				{
+					auto& k = _known[{ key, ev }];
+					k.script = key;
+					k.event = ev;
+					++k.flags;
+					k.lastFlagged = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+					k.fromEarlierSession = false;
+					++_knownVersion;
+				}
 				++_activeCount[static_cast<std::size_t>(ev)];
 				++_stats.flags;
 				RunawayFlag f;
@@ -186,8 +281,8 @@ namespace rff
 				}
 				t.flagIndex = _history.size() - 1;
 				if (reflag) {
-					log::warn("Stabilization: runaway script {} is back ({} errors in 1 s from its {} handler; flagged before, so no 10 s wait); {} deliveries limited to {:.1f}/s per target{}{}",
-						key, t.count, GatedEventName(ev), GatedEventName(ev), _cfg.perTargetPerSecond,
+					log::warn("Stabilization: runaway script {} is back ({} errors in 1 s from its {} handler; {}, so no 10 s wait); {} deliveries limited to {:.1f}/s per target{}{}",
+						key, t.count, GatedEventName(ev), fromEarlier ? "known from an earlier session" : "flagged before", GatedEventName(ev), _cfg.perTargetPerSecond,
 						Mode() == CoalesceMode::DryRun ? " (DryRun: measuring only)" : "",
 						Alternating() ? std::format(" [Alternate A/B: episode {} on {}]", _episodes, CoalesceModeName(Mode())) : std::string());
 				} else {
@@ -363,6 +458,30 @@ namespace rff
 		return { _history.begin(), _history.end() };
 	}
 
+	RunawaySummary RunawayThrottle::Summary() const
+	{
+		std::lock_guard lock(_mutex);
+		RunawaySummary out;
+		out.mode = Mode();
+		out.alternating = Alternating();
+		out.episodes = _episodes;
+		out.stats = _stats;
+		out.errorsPerSecond = _cfg.errorsPerSecond;
+		out.minBusySeconds = MinBusySeconds();
+		out.windowSeconds = WindowSeconds();
+		for (const auto m : { CoalesceMode::DryRun, CoalesceMode::Enforce }) {
+			const auto& b = _byMode[static_cast<std::size_t>(m)];
+			if (b.flaggedSeconds > 0 || b.episodes > 0) {
+				out.byMode.push_back({ m, b.episodes, b.errors, b.flaggedSeconds, b.hits, b.heldBack });
+			}
+		}
+		if (_closest.windowSum > 0) {
+			out.closest = RunawayNearMiss{ _closest.script, _closest.event, static_cast<double>(_closest.windowSum) / WindowSeconds(),
+				_closest.busySeconds, WindowSeconds() };
+		}
+		return out;
+	}
+
 	std::string RunawayThrottle::Report() const
 	{
 		std::lock_guard lock(_mutex);
@@ -377,9 +496,24 @@ namespace rff
 				_closest.script, GatedEventName(_closest.event), static_cast<double>(_closest.windowSum) / n, n, _closest.busySeconds,
 				_cfg.errorsPerSecond, MinBusySeconds());
 		}
+		std::string remembered;
+		{
+			std::size_t earlier = 0;
+			std::string names;
+			for (const auto& [_, k] : _known) {
+				if (k.fromEarlierSession) {
+					++earlier;
+					names += std::format("{}{} ({})", names.empty() ? "" : ", ", k.script, GatedEventName(k.event));
+				}
+			}
+			if (earlier > 0) {
+				remembered = std::format("  remembered from earlier sessions, not seen yet: {}\n", names);
+			}
+		}
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
 			r += closest;
+			r += remembered;
 			return r;
 		}
 		r += std::format("{} flagged; {} deliveries while flagged, {} {}\n", _stats.flags, _stats.considered, enforce ? _stats.limited : _stats.wouldLimit,
@@ -408,6 +542,7 @@ namespace rff
 			r += std::format("  while flagged, by mode: {}  (fewer errors per hit on Enforce = the throttle helps)\n", byMode);
 		}
 		r += closest;
+		r += remembered;
 		return r;
 	}
 }

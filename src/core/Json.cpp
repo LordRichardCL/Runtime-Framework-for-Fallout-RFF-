@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <charconv>
+#include <cmath>
 #include <format>
 
 #include "rff/Types.h"
@@ -356,5 +357,92 @@ namespace rff::json
 			text.remove_prefix(3);  // UTF-8 BOM
 		}
 		return Parser(text).Run(out, err);
+	}
+
+	namespace
+	{
+		void WriteString(std::string& out, std::string_view s)
+		{
+			out += '"';
+			for (const char ch : s) {
+				const auto c = static_cast<unsigned char>(ch);
+				switch (c) {
+				case '"': out += "\\\""; break;
+				case '\\': out += "\\\\"; break;
+				case '\n': out += "\\n"; break;
+				case '\r': out += "\\r"; break;
+				case '\t': out += "\\t"; break;
+				default:
+					if (c < 0x20) {
+						out += std::format("\\u{:04x}", static_cast<unsigned>(c));
+					} else {
+						out += ch;  // UTF-8 bytes pass through
+					}
+				}
+			}
+			out += '"';
+		}
+
+		void WriteNumber(std::string& out, double d)
+		{
+			if (!std::isfinite(d)) {
+				out += "null";
+				return;
+			}
+			if (d == std::floor(d) && std::fabs(d) < 9.0e15) {
+				out += std::format("{}", static_cast<long long>(d));
+			} else {
+				out += std::format("{}", d);  // shortest round-trip form
+			}
+		}
+
+		void WriteValue(std::string& out, const Value& v, int indent, int depth)
+		{
+			const auto newline = [&](int d) {
+				if (indent > 0) {
+					out += '\n';
+					out.append(static_cast<std::size_t>(indent * d), ' ');
+				}
+			};
+			switch (v.GetType()) {
+			case Value::Type::Null: out += "null"; break;
+			case Value::Type::Bool: out += v.AsBool() ? "true" : "false"; break;
+			case Value::Type::Number: WriteNumber(out, v.AsNumber()); break;
+			case Value::Type::String: WriteString(out, v.AsString()); break;
+			case Value::Type::Array: {
+				const auto& a = v.AsArray();
+				out += '[';
+				for (std::size_t i = 0; i < a.size(); ++i) {
+					if (i) out += ',';
+					newline(depth + 1);
+					WriteValue(out, a[i], indent, depth + 1);
+				}
+				if (!a.empty()) newline(depth);
+				out += ']';
+				break;
+			}
+			case Value::Type::Object: {
+				const auto& o = v.AsObject();
+				out += '{';
+				for (std::size_t i = 0; i < o.size(); ++i) {
+					if (i) out += ',';
+					newline(depth + 1);
+					WriteString(out, o[i].first);
+					out += indent > 0 ? ": " : ":";
+					WriteValue(out, o[i].second, indent, depth + 1);
+				}
+				if (!o.empty()) newline(depth);
+				out += '}';
+				break;
+			}
+			}
+		}
+	}
+
+	std::string Write(const Value& v, int indent)
+	{
+		std::string out;
+		WriteValue(out, v, indent, 0);
+		return out;
 	}
 }

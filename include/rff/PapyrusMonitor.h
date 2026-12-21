@@ -45,6 +45,7 @@ namespace rff
 		std::uint64_t stackDumps{ 0 };
 		std::uint64_t errors{ 0 };
 		std::uint64_t warnings{ 0 };
+		std::uint64_t messages{ 0 };        // every message logged (any severity)
 		std::uint64_t parsed{ 0 };          // messages whose text was analysed (rest only counted)
 		std::uint32_t errorsPerSecond{ 0 }; // last complete second, excluding ignored scripts
 		std::uint32_t ignoredErrorsPerSecond{ 0 };  // estimated share of ignored scripts in the last second

@@ -1,0 +1,270 @@
+#include "rff/Analysis.h"
+
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <format>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <system_error>
+
+#include "rff/Event.h"
+#include "rff/PapyrusMonitor.h"
+#include "rff/RunawayThrottle.h"
+#include "rff/Safety.h"
+#include "rff/StormDetector.h"
+
+namespace rff
+{
+	namespace
+	{
+		void FormValue(FormID id, const AnalysisSources& src, std::string_view prefix, json::Object& into)
+		{
+			into.emplace_back(std::string(prefix), json::Str(std::format("0x{:08X}", id)));
+			std::string plugin = src.pluginOf ? src.pluginOf(id) : std::string();
+			into.emplace_back(std::string(prefix) + "Plugin", plugin.empty() ? json::Value() : json::Str(std::move(plugin)));
+		}
+
+		std::string PluginKey(const AnalysisSources& src, FormID id)
+		{
+			if (!src.pluginOf) {
+				return {};
+			}
+			return src.pluginOf(id);
+		}
+
+		struct PluginRollup
+		{
+			std::uint64_t scriptErrors{ 0 };
+			std::uint64_t scriptWarnings{ 0 };
+			std::uint64_t stormEvents{ 0 };
+			std::uint64_t stormWouldDeliver{ 0 };
+			std::vector<std::string> scripts;
+		};
+	}
+
+	std::optional<FormID> FormIDInObjectText(std::string_view text) noexcept
+	{
+		const auto close = text.rfind(')');
+		const auto open = text.rfind('(', close);
+		if (close == std::string_view::npos || open == std::string_view::npos || close - open != 9) {
+			return std::nullopt;
+		}
+		FormID id{};
+		const auto* b = text.data() + open + 1;
+		const auto [p, ec] = std::from_chars(b, b + 8, id, 16);
+		if (ec != std::errc{} || p != b + 8) {
+			return std::nullopt;
+		}
+		return id;
+	}
+
+	json::Value BuildAnalysis(const AnalysisSources& src)
+	{
+		json::Object root;
+		root.emplace_back("schema", json::Num(kAnalysisSchema));
+		root.emplace_back("origin", json::Str(src.origin));
+		root.emplace_back("writtenUnix", json::Num(static_cast<double>(src.nowUnix)));
+		root.emplace_back("sessionStartUnix", json::Num(static_cast<double>(src.sessionStartUnix)));
+		std::map<std::string, PluginRollup> plugins;
+
+		if (src.monitor) {
+			const auto st = src.monitor->Stats();
+			json::Object vm;
+			vm.emplace_back("level", json::Str(std::string(LoadLevelName(st.level))));
+			vm.emplace_back("running", json::Num(st.running));
+			vm.emplace_back("suspended", json::Num(st.suspended));
+			vm.emplace_back("avgSuspended", json::Num(st.avgSuspended));
+			vm.emplace_back("peakSuspended", json::Num(st.peakSuspended));
+			vm.emplace_back("pendingMessages", json::Num(st.pendingMessages));
+			vm.emplace_back("stackDumps", json::Num(static_cast<double>(st.stackDumps)));
+			vm.emplace_back("lastDumpMessage", json::Str(st.lastDumpMessage));
+			vm.emplace_back("errors", json::Num(static_cast<double>(st.errors)));
+			vm.emplace_back("warnings", json::Num(static_cast<double>(st.warnings)));
+			vm.emplace_back("messages", json::Num(static_cast<double>(st.messages)));
+			vm.emplace_back("analysedMessages", json::Num(static_cast<double>(st.parsed)));
+			vm.emplace_back("ignoredErrors", json::Num(static_cast<double>(st.ignoredErrors)));
+			vm.emplace_back("errorsPerSecond", json::Num(st.errorsPerSecond));
+			vm.emplace_back("peakErrorsPerSecond", json::Num(st.peakErrorsPerSecond));
+			vm.emplace_back("errorFlood", json::Value(st.errorFlood));
+			root.emplace_back("vm", json::Value(std::move(vm)));
+
+			json::Array scripts;
+			for (const auto& s : src.monitor->TopScripts(src.topScripts)) {
+				json::Object o;
+				o.emplace_back("script", json::Str(s.script));
+				o.emplace_back("errors", json::Num(static_cast<double>(s.errors)));
+				o.emplace_back("warnings", json::Num(static_cast<double>(s.warnings)));
+				o.emplace_back("inStackDumps", json::Num(static_cast<double>(s.inStackDumps)));
+				o.emplace_back("lastFunction", json::Str(s.function));
+				o.emplace_back("lastMessage", json::Str(s.lastMessage));
+				o.emplace_back("lastObject", json::Str(s.lastObject));
+				o.emplace_back("ignored", json::Value(s.ignored));
+				std::string plugin;
+				if (const auto id = FormIDInObjectText(s.lastObject)) {
+					FormValue(*id, src, "objectForm", o);
+					plugin = PluginKey(src, *id);
+				}
+				if (!plugin.empty()) {
+					auto& p = plugins[plugin];
+					p.scriptErrors += s.errors;
+					p.scriptWarnings += s.warnings;
+					if (p.scripts.size() < 8) {
+						p.scripts.push_back(s.script);
+					}
+				}
+				scripts.emplace_back(std::move(o));
+			}
+			root.emplace_back("scripts", json::Value(std::move(scripts)));
+		}
+
+		if (src.storms) {
+			json::Array storms;
+			for (const auto& r : src.storms->Top(src.topStorms)) {
+				json::Object o;
+				o.emplace_back("event", json::Str(std::string(EventTypeName(r.type))));
+				FormValue(r.target, src, "target", o);
+				FormValue(r.topObject, src, "topObject", o);
+				FormValue(r.topSource, src, "topSource", o);
+				o.emplace_back("stormSeconds", json::Num(static_cast<double>(r.windows)));
+				o.emplace_back("events", json::Num(static_cast<double>(r.events)));
+				o.emplace_back("wouldDeliver", json::Num(static_cast<double>(r.wouldDeliver)));
+				o.emplace_back("peakPerSecond", json::Num(r.peakPerSecond));
+				o.emplace_back("reduction", json::Num(r.Reduction()));
+				// The source is the plugin to look at (the caster's effect), the target only where it lands.
+				if (const auto plugin = PluginKey(src, r.topObject); !plugin.empty()) {
+					plugins[plugin].stormEvents += r.events;
+					plugins[plugin].stormWouldDeliver += r.wouldDeliver;
+				}
+				storms.emplace_back(std::move(o));
+			}
+			json::Object s;
+			s.emplace_back("stormSeconds", json::Num(static_cast<double>(src.storms->StormWindows())));
+			s.emplace_back("top", json::Value(std::move(storms)));
+			root.emplace_back("storms", json::Value(std::move(s)));
+		}
+
+		if (src.throttle && src.throttle->Mode() != CoalesceMode::Off) {
+			const auto sum = src.throttle->Summary();
+			json::Object t;
+			t.emplace_back("mode", json::Str(std::string(CoalesceModeName(sum.mode))));
+			t.emplace_back("alternate", json::Value(sum.alternating));
+			t.emplace_back("errorsPerSecond", json::Num(sum.errorsPerSecond));
+			t.emplace_back("windowSeconds", json::Num(sum.windowSeconds));
+			t.emplace_back("minBusySeconds", json::Num(sum.minBusySeconds));
+			t.emplace_back("flags", json::Num(static_cast<double>(sum.stats.flags)));
+			t.emplace_back("episodes", json::Num(sum.episodes));
+			json::Array byMode;
+			for (const auto& m : sum.byMode) {
+				json::Object o;
+				o.emplace_back("mode", json::Str(std::string(CoalesceModeName(m.mode))));
+				o.emplace_back("episodes", json::Num(m.episodes));
+				o.emplace_back("errors", json::Num(static_cast<double>(m.errors)));
+				o.emplace_back("flaggedSeconds", json::Num(static_cast<double>(m.flaggedSeconds)));
+				o.emplace_back("hits", json::Num(static_cast<double>(m.hits)));
+				o.emplace_back("heldBack", json::Num(static_cast<double>(m.heldBack)));
+				o.emplace_back("errorsPerHit", m.hits ? json::Num(static_cast<double>(m.errors) / static_cast<double>(m.hits)) : json::Value());
+				byMode.emplace_back(std::move(o));
+			}
+			t.emplace_back("byMode", json::Value(std::move(byMode)));
+			json::Array flags;
+			const auto now = Clock::now();
+			for (const auto& f : src.throttle->Flags()) {
+				json::Object o;
+				o.emplace_back("script", json::Str(f.script));
+				o.emplace_back("event", json::Str(std::string(GatedEventName(f.event))));
+				o.emplace_back("active", json::Value(f.active));
+				o.emplace_back("seconds", json::Num(std::chrono::duration<double>((f.active ? now : f.end) - f.start).count()));
+				o.emplace_back("peakErrorsPerSecond", json::Num(f.peakErrorsPerSecond));
+				o.emplace_back("errorsWhileFlagged", json::Num(static_cast<double>(f.errorsWhileFlagged)));
+				flags.emplace_back(std::move(o));
+			}
+			t.emplace_back("recentFlags", json::Value(std::move(flags)));
+			if (sum.closest) {
+				json::Object o;
+				o.emplace_back("script", json::Str(sum.closest->script));
+				o.emplace_back("event", json::Str(std::string(GatedEventName(sum.closest->event))));
+				o.emplace_back("avgErrorsPerSecond", json::Num(sum.closest->avgErrorsPerSecond));
+				o.emplace_back("busySeconds", json::Num(sum.closest->busySeconds));
+				t.emplace_back("closestUnflagged", json::Value(std::move(o)));
+			}
+			json::Array known;
+			for (const auto& k : src.throttle->Known()) {
+				json::Object o;
+				o.emplace_back("script", json::Str(k.script));
+				o.emplace_back("event", json::Str(std::string(GatedEventName(k.event))));
+				o.emplace_back("flags", json::Num(k.flags));
+				o.emplace_back("lastFlaggedUnix", json::Num(static_cast<double>(k.lastFlagged)));
+				o.emplace_back("seenThisSession", json::Value(!k.fromEarlierSession));
+				known.emplace_back(std::move(o));
+			}
+			t.emplace_back("known", json::Value(std::move(known)));
+			root.emplace_back("runaway", json::Value(std::move(t)));
+		}
+
+		// Per source plugin: the Multiplexer feed. Script errors are charged to the
+		// plugin of the object the failing script ran on; storms to the plugin of
+		// the effect that stormed.
+		json::Array perPlugin;
+		std::vector<std::pair<std::string, PluginRollup>> sorted(plugins.begin(), plugins.end());
+		std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+			return a.second.scriptErrors + a.second.stormEvents / 100 > b.second.scriptErrors + b.second.stormEvents / 100;
+		});
+		for (auto& [name, p] : sorted) {
+			json::Object o;
+			o.emplace_back("plugin", json::Str(name));
+			o.emplace_back("scriptErrors", json::Num(static_cast<double>(p.scriptErrors)));
+			o.emplace_back("scriptWarnings", json::Num(static_cast<double>(p.scriptWarnings)));
+			o.emplace_back("stormEvents", json::Num(static_cast<double>(p.stormEvents)));
+			o.emplace_back("stormWouldDeliver", json::Num(static_cast<double>(p.stormWouldDeliver)));
+			json::Array scripts;
+			for (auto& s : p.scripts) {
+				scripts.emplace_back(json::Str(std::move(s)));
+			}
+			o.emplace_back("scripts", json::Value(std::move(scripts)));
+			perPlugin.emplace_back(std::move(o));
+		}
+		root.emplace_back("plugins", json::Value(std::move(perPlugin)));
+		return json::Value(std::move(root));
+	}
+
+	bool WriteTextFileAtomic(const std::filesystem::path& path, std::string_view text)
+	{
+		std::error_code ec;
+		auto tmp = path;
+		tmp += ".tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			if (!out) {
+				return false;
+			}
+			out.write(text.data(), static_cast<std::streamsize>(text.size()));
+			if (!out) {
+				return false;
+			}
+		}
+		std::filesystem::rename(tmp, path, ec);  // replaces an existing file
+		if (ec) {
+			std::filesystem::remove(tmp, ec);
+			return false;
+		}
+		return true;
+	}
+
+	std::optional<std::string> ReadTextFile(const std::filesystem::path& path)
+	{
+		std::ifstream in(path, std::ios::binary);
+		if (!in) {
+			return std::nullopt;
+		}
+		std::ostringstream ss;
+		ss << in.rdbuf();
+		return ss.str();
+	}
+
+	std::int64_t UnixNow() noexcept
+	{
+		return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+	}
+}

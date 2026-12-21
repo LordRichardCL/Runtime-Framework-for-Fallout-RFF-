@@ -1,0 +1,2532 @@
+[12/20/2026 - 10:44:00PM] Papyrus log opened (PC-64)
+[12/20/2026 - 10:44:00PM] Update budget: 2.400000ms (Extra tasklet budget: 2.400000ms, Load screen budget: 2000.000000ms)
+[12/20/2026 - 10:44:00PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:07PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:14PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:21PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:28PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:35PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:42PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:49PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:44:56PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:03PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:10PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:17PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:24PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:31PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:38PM] warning: Assigning None to a non-object variable named "::temp0"
+stack:
+	[WAIT_Door4Template (420E51F7)].WAIT_EnableDisableOnActivate.OnInit() - "x.psc" Line 9
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:41PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:42PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:43PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:45:44PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:45PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:46PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[Followers (000289E4)].followersscript.RegisterForHitEvent() - "<native>" Line ?
+	[Followers (000289E4)].followersscript.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:47:47PM] error: None: is not a valid OnHit target.
+stack:
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.RegisterForHitEvent() - "<native>" Line ?
+	[SS2_FollowerManager (110A541D)].simsettlementsv2:quests:followermanager.OnHit() - "followersscript.psc" Line 179
+[12/20/2026 - 10:49:00PM] VM is freezing...

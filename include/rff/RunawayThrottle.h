@@ -22,6 +22,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -74,12 +75,58 @@ namespace rff
 		[[nodiscard]] double ErrorsPerSecond(TimePoint now) const;
 	};
 
+	// A script flagged in this or an earlier session (RuntimeFramework_Known.json).
+	struct KnownRunaway
+	{
+		std::string script;  // lower case
+		GatedEvent event{ GatedEvent::Hit };
+		std::uint32_t flags{ 0 };          // times flagged, all sessions
+		std::int64_t lastFlagged{ 0 };     // Unix seconds
+		bool fromEarlierSession{ false };  // loaded at startup, not flagged yet this session
+	};
+
+	// The file that carries known runaways between sessions (schema 1).
+	[[nodiscard]] std::string KnownRunawaysToJson(const std::vector<KnownRunaway>& known);
+	// Entries older than maxAgeDays (by lastFlagged, against nowUnix) are dropped.
+	[[nodiscard]] std::vector<KnownRunaway> KnownRunawaysFromJson(std::string_view text, std::int64_t nowUnix, std::uint32_t maxAgeDays);
+
 	struct RunawayStats
 	{
 		std::uint64_t flags{ 0 };
 		std::uint64_t considered{ 0 };   // deliverable events seen while a runaway was flagged
 		std::uint64_t limited{ 0 };      // held back (Enforce)
 		std::uint64_t wouldLimit{ 0 };   // DryRun
+	};
+
+	// Structured view of the throttle, for the analysis file (RuntimeFramework_Analysis.json).
+	struct RunawayModeTotals
+	{
+		CoalesceMode mode{ CoalesceMode::DryRun };
+		std::uint32_t episodes{ 0 };
+		std::uint64_t errors{ 0 };         // handler errors while flagged
+		std::int64_t flaggedSeconds{ 0 };  // script-seconds
+		std::uint64_t hits{ 0 };           // deliverable events while flagged
+		std::uint64_t heldBack{ 0 };       // held back, or would be on DryRun
+	};
+	struct RunawayNearMiss
+	{
+		std::string script;
+		GatedEvent event{ GatedEvent::Hit };
+		double avgErrorsPerSecond{ 0.0 };
+		std::uint32_t busySeconds{ 0 };
+		std::uint32_t windowSeconds{ 0 };
+	};
+	struct RunawaySummary
+	{
+		CoalesceMode mode{ CoalesceMode::Off };
+		bool alternating{ false };
+		std::uint32_t episodes{ 0 };
+		RunawayStats stats;
+		std::vector<RunawayModeTotals> byMode;  // DryRun, Enforce (those with time flagged)
+		std::optional<RunawayNearMiss> closest;
+		std::uint32_t errorsPerSecond{ 0 };  // thresholds in force
+		std::uint32_t minBusySeconds{ 0 };
+		std::uint32_t windowSeconds{ 0 };
 	};
 
 	class RunawayThrottle
@@ -101,10 +148,17 @@ namespace rff
 		[[nodiscard]] RunawayStats Stats() const;
 		[[nodiscard]] std::vector<RunawayFlag> Flags() const;  // active and recent
 		[[nodiscard]] std::string Report() const;
+		[[nodiscard]] RunawaySummary Summary() const;
 		// Scripts flagged right now (no expiry check; for the indicator).
 		[[nodiscard]] std::uint32_t ActiveCount() const;
 		[[nodiscard]] bool IsExcluded(std::string_view script) const noexcept;
 		[[nodiscard]] bool Alternating() const noexcept { return _alternate.load(std::memory_order_relaxed); }
+
+		// Known runaways: re-flag on their first busy second (bRunawayReflagKnown).
+		void Remember(const std::vector<KnownRunaway>& known);  // from an earlier session
+		[[nodiscard]] std::vector<KnownRunaway> Known() const;
+		// Bumped whenever the known set changes: save the file when it moves.
+		[[nodiscard]] std::uint64_t KnownVersion() const;
 
 		// From the handler frame of a Papyrus stack (innermost first): which gated
 		// event, and the receiving script. False if no such frame.
@@ -143,8 +197,9 @@ namespace rff
 		std::map<std::pair<std::string, GatedEvent>, Track> _tracks;  // (lower-case script, event)
 		std::unordered_map<std::uint64_t, Bucket> _buckets;             // (event, target)
 		std::deque<RunawayFlag> _history;
-		std::set<std::pair<std::string, GatedEvent>> _known;
-		std::uint32_t _episodes{ 0 };  // stretches with something flagged  // flagged at least once this session
+		std::map<std::pair<std::string, GatedEvent>, KnownRunaway> _known;  // flagged this session or remembered
+		std::uint64_t _knownVersion{ 0 };
+		std::uint32_t _episodes{ 0 };  // stretches with something flagged
 		std::uint32_t _activeCount[static_cast<std::size_t>(GatedEvent::Count)]{};
 		RunawayStats _stats;
 		std::atomic<CoalesceMode> _mode{ CoalesceMode::Off };

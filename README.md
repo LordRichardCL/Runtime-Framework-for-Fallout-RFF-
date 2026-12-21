@@ -56,7 +56,7 @@ What you get:
 | `RFF:Cache` | `IsInCombat`, `GetLastAttacker`, `GetActorsInCombat`, `GetItemCount`…, all kept up to date by the event bus |
 | `RFF:Rules` | Add rules from Papyrus, evaluate a domain, receive `OnRuntimeRule` callbacks |
 
-**For every mod, with no API adoption:** the opt-in [Papyrus Health Monitor](docs/STABILIZATION.md) (passive stabilization, phase 1). It watches the VM's own statistics and error log, detects stack dumps as they happen, and names the scripts responsible.
+**For every mod, with no API adoption:** the opt-in [Papyrus Health Monitor](docs/STABILIZATION.md) (passive stabilization, phase 1). It watches the VM's own statistics and error log, detects stack dumps as they happen, and names the scripts responsible. What it learns is also written to a JSON file for tools ([docs/ANALYSIS.md](docs/ANALYSIS.md)).
 
 - Full event field reference: [docs/EVENTS.md](docs/EVENTS.md)
 - Rule format: [docs/RULES.md](docs/RULES.md)
@@ -105,7 +105,7 @@ Measured core overhead (Release build, `rff_bench`, Linux x64; this is the frame
 
 1. Download the **`RuntimeFramework-mod`** artifact from the latest CI run, or build it yourself (below).
 2. Install it alongside F4SE and Address Library.
-3. Load a save. A status label appears in the **top-right of the HUD** (`RFF 0.12.0 | OK | …`, green when healthy). A built-in self-test also runs automatically and reports `N/N passed`.
+3. Load a save. A status label appears in the **top-right of the HUD** (`RFF 0.13.0 | OK | …`, green when healthy). A built-in self-test also runs automatically and reports `N/N passed`.
 
 Every setting, including the indicator's position, colours and contents, is documented in [`config/RuntimeFramework.ini`](config/RuntimeFramework.ini).
 
@@ -157,10 +157,11 @@ include/rff_api.h   C ABI for other native plugins
 src/core/           core implementation
 src/f4se/           F4SE adapter: entry point, event sinks, pollers, Papyrus natives, game actions, Compat.h
 extern/CommonLibF4  pinned alandtse/CommonLibF4 (OG + NG from one DLL)
-tools/              check_adapter.sh (type-checks src/f4se on Linux); papyrus/ (Caprica flags + compile-only stubs)
+tools/              check_adapter.sh (type-checks src/f4se on Linux); papyrus/ (Caprica flags + compile-only stubs);
+                    replay/ (rff_replay: a Papyrus.0.log through the monitor and throttle)
 papyrus/Source/     RFF:* Papyrus API scripts;  papyrus/Examples/: sample mod script
 config/             RuntimeFramework.ini (documented defaults)
 data/rules/         example rule files (validated by the test suite)
 tests/  bench/      unit tests (no external deps) and micro-benchmarks
-docs/               architecture, events, rules, stabilization, testing plan, roadmap
+docs/               architecture, events, rules, stabilization, analysis files, testing plan, roadmap
 ```

@@ -3,6 +3,7 @@
 
 #include <format>
 
+#include "rff/Analysis.h"
 #include "rff/PapyrusMonitor.h"
 #include "rff/Runtime.h"
 #include "rff/RunawayThrottle.h"
@@ -429,4 +430,108 @@ TEST_CASE("Throttle: Alternate alternates per episode when two scripts flag toge
 	CHECK(rep.find("DryRun") != std::string::npos);
 	CHECK(rep.find("(2 episodes)") != std::string::npos);
 	CHECK(rep.find("Enforce") != std::string::npos);
+}
+
+TEST_CASE("Throttle: known runaways survive a session; the first burst of the next one is caught on its first second")
+{
+	const auto now = UnixNow();
+	std::vector<KnownRunaway> known{ { "followersscript", GatedEvent::Hit, 4, now - 3600, false },
+		{ "old:fixedmod", GatedEvent::MagicEffect, 1, now - 40 * 86400, false } };
+	const auto text = KnownRunawaysToJson(known);
+	const auto back = KnownRunawaysFromJson(text, now, 30);
+	CHECK_EQ(back.size(), 1u);  // the 40-day-old entry expired
+	CHECK(back[0].script == "followersscript");
+	CHECK_EQ(back[0].flags, 4u);
+	CHECK(back[0].fromEarlierSession);
+	CHECK(KnownRunawaysFromJson("not json", now, 30).empty());
+	CHECK(KnownRunawaysFromJson(R"({"schema":2,"known":[]})", now, 30).empty());
+
+	// Next session: the 22:45:41 burst (120 errors in its first second) is flagged
+	// on that second, not after 3+ busy seconds or never.
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::Enforce;
+	auto r = RunawayThrottle(c);
+	r.Remember(back);
+	CHECK(r.Report().find("remembered from earlier sessions, not seen yet: followersscript (OnHit)") != std::string::npos);
+	const auto t = Clock::now();
+	Loop(r, "FollowersScript", 120, 1, t);
+	CHECK(r.Active(GatedEvent::Hit, t + 1100ms));
+	CHECK_EQ(r.Stats().flags, 1u);
+	const auto k = r.Known();
+	CHECK_EQ(k.size(), 1u);
+	CHECK(!k[0].fromEarlierSession);
+	CHECK_EQ(k[0].flags, 5u);
+}
+
+TEST_CASE("Runtime: writes the analysis and known-runaway files, and the next session loads them")
+{
+	const auto dir = std::filesystem::temp_directory_path() / "rff_stabilization_files_test";
+	std::filesystem::remove_all(dir);
+	std::filesystem::create_directories(dir);
+	const auto c = Config::FromIni(IniDocument::Parse(R"(
+[Stabilization]
+bEnablePapyrusMonitor = true
+sRunawayThrottle = DryRun
+)"));
+	auto cfg = c;
+	cfg.rules.autoLoad = false;
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	forms.plugins = { "Fallout4.esm" };
+	forms.plugins.resize(0x12);
+	forms.plugins[0x11] = "SimSettlements2.esm";
+	FakeWorld world;
+	{
+		Runtime rt(cfg);
+		rt.Initialize({ &sink, &sched, &forms, &world });
+		rt.SetOutputDirectory(dir);
+		const std::string msg(kSS2Error);
+		for (int s = 0; s < 4; ++s) {
+			for (int i = 0; i < 30; ++i) {
+				rt.OnVMLog(LogSeverity::Error, msg);
+			}
+			rt.Throttle().Tick(Clock::now() + std::chrono::seconds(s + 1));
+		}
+		// The VM-fed errors arrive in real time; flag deterministically for the file test.
+		rt.Throttle().Remember({ { "simsettlementsv2:quests:followermanager", GatedEvent::Hit, 1, UnixNow(), false } });
+		rt.WriteStabilizationFiles();
+		const auto analysis = ReadTextFile(dir / "RuntimeFramework_Analysis.json");
+		CHECK(analysis.has_value());
+		json::Value v;
+		json::ParseError err;
+		CHECK(json::Parse(*analysis, v, err));
+		CHECK_EQ(static_cast<int>(v["schema"].AsNumber()), kAnalysisSchema);
+		CHECK(v["origin"].AsString() == "game");
+		CHECK(v["vm"]["errors"].AsNumber() >= 120);
+		const auto& scripts = v["scripts"].AsArray();
+		CHECK(!scripts.empty());
+		CHECK(scripts[0]["script"].AsString() == "simsettlementsv2:quests:followermanager");
+		CHECK(scripts[0]["objectForm"].AsString() == "0x110A541D");
+		CHECK(scripts[0]["objectFormPlugin"].AsString() == "SimSettlements2.esm");
+		CHECK(v["plugins"].AsArray().size() == 1u);
+		CHECK(v["plugins"].AsArray()[0]["plugin"].AsString() == "SimSettlements2.esm");
+		CHECK(v["runaway"]["mode"].AsString() == "DryRun");
+		CHECK(!v["runaway"]["known"].AsArray().empty());
+		CHECK(std::filesystem::exists(dir / "RuntimeFramework_Known.json"));
+		CHECK(!std::filesystem::exists(dir / "RuntimeFramework_Known.json.tmp"));
+	}
+	{
+		Runtime next(cfg);
+		next.Initialize({ &sink, &sched, &forms, &world });
+		next.SetOutputDirectory(dir);
+		const auto k = next.Throttle().Known();
+		CHECK_EQ(k.size(), 1u);
+		CHECK(k[0].fromEarlierSession);
+	}
+	// Off when the INI says so.
+	{
+		auto off = cfg;
+		off.stabilization.runawayRememberAcrossSessions = false;
+		Runtime rt(off);
+		rt.Initialize({ &sink, &sched, &forms, &world });
+		rt.SetOutputDirectory(dir);
+		CHECK(rt.Throttle().Known().empty());
+	}
+	std::filesystem::remove_all(dir);
 }

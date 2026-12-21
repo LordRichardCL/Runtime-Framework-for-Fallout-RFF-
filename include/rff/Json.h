@@ -67,4 +67,12 @@ namespace rff::json
 
 	// Returns false and fills `err` on failure.
 	bool Parse(std::string_view text, Value& out, ParseError& err);
+
+	// Serialize; `indent` > 0 pretty-prints with that many spaces per level.
+	// Non-finite numbers are written as null (JSON has no NaN / infinity).
+	[[nodiscard]] std::string Write(const Value& v, int indent = 0);
+
+	// Small builders for writing: json::Num(3), json::Str("x").
+	[[nodiscard]] inline Value Num(double d) { return Value(d); }
+	[[nodiscard]] inline Value Str(std::string s) { return Value(std::move(s)); }
 }

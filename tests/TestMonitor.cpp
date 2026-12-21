@@ -375,6 +375,8 @@ TEST_CASE("Monitor (from first in-game session): error flood detected, attribute
 	CHECK(s.errorsPerSecond >= 6000u);
 	CHECK(s.peakErrorsPerSecond >= 6000u);
 	CHECK(s.parsed < s.errors);  // the cap is visible in the numbers
+	CHECK_EQ(s.messages, 3u * 6010u + 1u);  // every message, info included
+	CHECK(s.parsed <= s.messages);
 	const auto report = m.Report();
 	CHECK(report.find("ERROR FLOOD") != std::string::npos);
 	CHECK(report.find("simsettlementsv2:quests:settlementmanager") != std::string::npos);

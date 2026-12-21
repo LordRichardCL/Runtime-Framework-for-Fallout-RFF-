@@ -144,6 +144,8 @@ The in-game data showed what actually costs VM time on a big modlist: not event 
 | Same-session A/B | `cgf "RFF:Runtime.SetRunawayThrottleMode" "Enforce"` (or `"DryRun"`) switches mode mid-game. The report then gives errors/s while flagged **per mode**, which removes the save-to-save noise of comparing two sessions |
 | Where it can't help | Error loops not driven by these two events (e.g. a timer or a quest loop) are reported, not throttled |
 
+**Across sessions (0.13.0).** Flagged scripts are saved to `RuntimeFramework_Known.json` (`bRunawayRememberAcrossSessions`, default on) and loaded at the next start, so the first burst of a new session is caught on its first second too. Entries expire after `iRunawayRememberDays` (30). Delete the file to forget them. The report lists remembered scripts that haven't errored yet. The file format, the analysis file and the offline replay tool are in [ANALYSIS.md](ANALYSIS.md).
+
 ## Known error loops (`sIgnoreErrorScripts`)
 
 Some error loops are known and accepted: a mod you're working on, a merged or redirected setup. They kept the indicator on `ERROR FLOOD` and buried everything else. `sIgnoreErrorScripts` takes a comma list of script names (a trailing `*` matches a prefix). Those scripts are still counted and listed in the report, marked `[ignored]`, but they don't count toward the error rate or the flood state.

@@ -210,14 +210,18 @@ namespace rff::f4se
 			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
 			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
 		log::info("Settings: stabilization monitor={} (feeds backpressure: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} "
-				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) runawayThrottle={} (avg {} errors/s over {} s, {:.1f}/s per target, re-flag known {}, exclude '{}') "
+				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) runawayThrottle={} (avg {} errors/s over {} s, {:.1f}/s per target, re-flag known {}, remember across sessions {} ({} days), exclude '{}') analysisFile={} "
 				  "ignoreErrorScripts='{}'",
 			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.magicEffectCoalescing,
 			config.stabilization.hitCoalescing, config.stabilization.coalesceWhen, config.stabilization.backlogRelief,
 			config.stabilization.reliefUpdateBudgetMs, config.stabilization.reliefTaskletBudgetMs, config.stabilization.reliefMaxSeconds,
 			config.stabilization.runawayThrottle, config.stabilization.runawayErrorsPerSecond, config.stabilization.runawaySustainSeconds,
-			config.stabilization.runawayTargetRate, config.stabilization.runawayReflagKnown, config.stabilization.runawayExcludeScripts, config.stabilization.ignoreErrorScripts);
+			config.stabilization.runawayTargetRate, config.stabilization.runawayReflagKnown, config.stabilization.runawayRememberAcrossSessions,
+			config.stabilization.runawayRememberDays, config.stabilization.runawayExcludeScripts, config.stabilization.writeAnalysisFile, config.stabilization.ignoreErrorScripts);
 		g_runtime = std::make_unique<Runtime>(std::move(config));
+		if (auto dir = F4SE::log::log_directory()) {
+			g_runtime->SetOutputDirectory(*dir);  // RuntimeFramework_Analysis.json, RuntimeFramework_Known.json
+		}
 
 		PlatformServices services;
 		services.papyrus = &g_sink;

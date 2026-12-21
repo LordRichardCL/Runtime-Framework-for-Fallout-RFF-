@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(RuntimeFramework VERSION 0.12.0 LANGUAGES CXX)
+project(RuntimeFramework VERSION 0.13.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,8 +31,10 @@ add_library(rff_core STATIC
 	src/core/CApi.cpp
 	src/core/SelfTest.cpp
 	src/core/Status.cpp
+	src/core/PapyrusLog.cpp
 	src/core/PapyrusMonitor.cpp
 	src/core/StormDetector.cpp
+	src/core/Analysis.cpp
 	src/core/BacklogRelief.cpp
 	src/core/RunawayThrottle.cpp
 	src/core/CoalescingGate.cpp
@@ -67,6 +69,7 @@ if(RFF_BUILD_TESTS)
 		tests/TestCoalescing.cpp
 		tests/TestRelief.cpp
 		tests/TestThrottle.cpp
+		tests/TestAnalysis.cpp
 	)
 	target_link_libraries(rff_tests PRIVATE rff_core)
 	target_include_directories(rff_tests PRIVATE tests)
@@ -75,6 +78,13 @@ if(RFF_BUILD_TESTS)
 
 	add_executable(rff_bench bench/Bench.cpp)
 	target_link_libraries(rff_bench PRIVATE rff_core)
+
+	# Offline replay of a Papyrus.0.log through the stabilization detectors.
+	add_executable(rff_replay tools/replay/Replay.cpp)
+	target_link_libraries(rff_replay PRIVATE rff_core)
+	add_test(NAME rff_replay_sample
+		COMMAND rff_replay ${CMAKE_SOURCE_DIR}/tests/data/papyrus_sample.log --throttle Alternate --json ${CMAKE_BINARY_DIR}/replay_sample.json)
+	set_tests_properties(rff_replay_sample PROPERTIES PASS_REGULAR_EXPRESSION "runaway script followersscript")
 endif()
 
 # ---------------------------------------------------------------------------

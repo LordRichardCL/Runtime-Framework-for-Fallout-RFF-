@@ -10,6 +10,7 @@
 //   VM threads    : Papyrus natives call into the façade methods below
 
 #include <array>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -56,6 +57,11 @@ namespace rff
 		bool onlyInCombat{ false };
 		std::int32_t maxResults{ 128 };
 	};
+
+	// The stabilization components as the game builds them from the INI; the
+	// replay tool (tools/replay) uses the same, so offline results match in-game.
+	[[nodiscard]] RunawayThrottleConfig ThrottleConfigFrom(const Config::Stabilization& st);
+	[[nodiscard]] PapyrusMonitorConfig MonitorConfigFrom(const Config::Stabilization& st);
 
 	class Runtime
 	{
@@ -107,6 +113,13 @@ namespace rff
 		[[nodiscard]] bool VMUnderLoad() const noexcept;
 		// Papyrus monitor + storm dry-run report ("" when stabilization is off).
 		[[nodiscard]] std::string StabilizationReport() const;
+		// The same measurements as JSON (docs/ANALYSIS.md).
+		[[nodiscard]] std::string AnalysisJson() const;
+		// Where RuntimeFramework_Analysis.json and RuntimeFramework_Known.json go
+		// (the log folder in game). Loads known runaways from earlier sessions.
+		void SetOutputDirectory(const std::filesystem::path& dir);
+		// Write the analysis file and, if it changed, the known-runaways file now.
+		void WriteStabilizationFiles(bool analysis = true);
 
 		// ------------------------------------------------- passive stabilization
 		// Feed from the VM's StatsEvent / LogEvent (any thread).
@@ -211,6 +224,10 @@ namespace rff
 		std::vector<std::function<void()>> _mainJobs;
 		std::atomic<bool> _mainWakePending{ false };
 		std::atomic<bool> _dumpReportPending{ false };
+		std::filesystem::path _outputDir;
+		std::mutex _filesMutex;
+		std::uint64_t _savedKnownVersion{ 0 };
+		std::int64_t _sessionStartUnix{ 0 };
 
 		// Timers: (handle, script) -> timerId -> task id
 		std::mutex _timerMutex;

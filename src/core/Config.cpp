@@ -206,6 +206,9 @@ namespace rff
 		st.runawaySustainSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawaySustainSeconds", st.runawaySustainSeconds), 1, 60);
 		st.runawayClearSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawayClearSeconds", st.runawayClearSeconds), 1, 3600);
 		st.runawayReflagKnown = ini.GetBool("Stabilization", "bRunawayReflagKnown", st.runawayReflagKnown);
+		st.runawayRememberAcrossSessions = ini.GetBool("Stabilization", "bRunawayRememberAcrossSessions", st.runawayRememberAcrossSessions);
+		st.runawayRememberDays = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iRunawayRememberDays", st.runawayRememberDays), 1, 365);
+		st.writeAnalysisFile = ini.GetBool("Stabilization", "bWriteAnalysisFile", st.writeAnalysisFile);
 		st.runawayTargetRate = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fRunawayTargetRate", st.runawayTargetRate)), 0.1f, 100.0f);
 		st.runawayExcludeScripts = std::string(Trim(ini.GetString("Stabilization", "sRunawayExcludeScripts", st.runawayExcludeScripts)));
 		st.maxLogParsePerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iMaxLogParsePerSecond", st.maxLogParsePerSecond), 1, 100000);

@@ -171,6 +171,7 @@ namespace rff
 	{
 		std::lock_guard lock(_mutex);
 		const bool isError = severity == LogSeverity::Error || severity == LogSeverity::Fatal;
+		++_stats.messages;
 
 		// Error rate in one-second windows.
 		if (_rateWindow == TimePoint{}) {
@@ -306,7 +307,7 @@ namespace rff
 				_cfg.ignoredScripts.empty() ? std::string()
 											: std::format(" (+{}/s from ignored scripts, {} analysed in total)", s.ignoredErrorsPerSecond, s.ignoredErrors),
 				s.peakErrorsPerSecond, s.errorFlood ? " | ERROR FLOOD: a script is stuck in an error loop" : "", s.parsed,
-				s.errors + s.warnings);
+				s.messages);
 		}
 		if (!s.lastDumpMessage.empty()) {
 			r += std::format("Papyrus VM: last stack dump message: \"{}\"\n", s.lastDumpMessage);

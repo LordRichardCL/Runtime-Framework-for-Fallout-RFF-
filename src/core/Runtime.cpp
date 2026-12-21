@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 
+#include "rff/Analysis.h"
 #include "rff/Log.h"
 #include "rff/Serialization.h"
 
@@ -28,29 +29,34 @@ namespace rff
 			return out;
 		}
 
-		RunawayThrottleConfig ThrottleConfig(const Config::Stabilization& st)
-		{
-			RunawayThrottleConfig c;
-			c.alternate = IEquals(Trim(st.runawayThrottle), "Alternate");
-			c.mode = c.alternate ? CoalesceMode::DryRun : ParseCoalesceMode(st.runawayThrottle, CoalesceMode::Off);
-			c.errorsPerSecond = st.runawayErrorsPerSecond;
-			c.sustain = std::chrono::seconds(st.runawaySustainSeconds);
-			c.clear = std::chrono::seconds(st.runawayClearSeconds);
-			c.perTargetPerSecond = st.runawayTargetRate;
-			c.reflagKnown = st.runawayReflagKnown;
-			c.excludeScripts = IgnoreList(st.runawayExcludeScripts);
-			return c;
-		}
+	}
+
+	RunawayThrottleConfig ThrottleConfigFrom(const Config::Stabilization& st)
+	{
+		RunawayThrottleConfig c;
+		c.alternate = IEquals(Trim(st.runawayThrottle), "Alternate");
+		c.mode = c.alternate ? CoalesceMode::DryRun : ParseCoalesceMode(st.runawayThrottle, CoalesceMode::Off);
+		c.errorsPerSecond = st.runawayErrorsPerSecond;
+		c.sustain = std::chrono::seconds(st.runawaySustainSeconds);
+		c.clear = std::chrono::seconds(st.runawayClearSeconds);
+		c.perTargetPerSecond = st.runawayTargetRate;
+		c.reflagKnown = st.runawayReflagKnown;
+		c.excludeScripts = IgnoreList(st.runawayExcludeScripts);
+		return c;
+	}
+
+	PapyrusMonitorConfig MonitorConfigFrom(const Config::Stabilization& st)
+	{
+		return PapyrusMonitorConfig{ st.elevatedSuspended, st.criticalSuspended, 512, st.errorFloodPerSecond, IgnoreList(st.ignoreErrorScripts) };
 	}
 
 	Runtime::Runtime(Config config) :
 		_config(std::move(config)),
-		_monitor(PapyrusMonitorConfig{ _config.stabilization.elevatedSuspended, _config.stabilization.criticalSuspended, 512,
-			_config.stabilization.errorFloodPerSecond, IgnoreList(_config.stabilization.ignoreErrorScripts) }),
+		_monitor(MonitorConfigFrom(_config.stabilization)),
 		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold }),
 		_relief(BacklogReliefConfig{ ParseCoalesceMode(_config.stabilization.backlogRelief, CoalesceMode::Off), _config.stabilization.reliefUpdateBudgetMs,
 			_config.stabilization.reliefTaskletBudgetMs, std::chrono::seconds(_config.stabilization.reliefMaxSeconds) }),
-		_throttle(ThrottleConfig(_config.stabilization))
+		_throttle(ThrottleConfigFrom(_config.stabilization))
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
 		_aux = std::make_unique<AuxStore>(_config.eventBus.auxSlots);
@@ -165,6 +171,10 @@ namespace rff
 				ApplyRelief(_relief.Observe(_monitor.Level(), _monitor.Stats().suspended, Clock::now()));
 				_throttle.Tick(Clock::now());
 			}
+			if (_config.stabilization.enableMonitor) {
+				// Known runaways as soon as they change (a crash must not lose one); analysis every 60 s.
+				WriteStabilizationFiles(ticks % 6 == 0);
+			}
 			// The profiling report already includes the stabilization section; don't log it twice.
 			const bool profilingNow = _config.general.enableProfiling && ticks % 6 == 0;
 			const auto every = _config.stabilization.reportIntervalSeconds / 10;
@@ -190,6 +200,9 @@ namespace rff
 		_ready = false;
 		_bus->Stop();
 		_tasks->Stop();
+		if (_config.stabilization.enableMonitor) {
+			WriteStabilizationFiles();
+		}
 		log::info("Runtime: shut down");
 		log::Flush();
 	}
@@ -511,6 +524,67 @@ namespace rff
 			r += _storms.Report(10, nameOf);
 		}
 		return r;
+	}
+
+	std::string Runtime::AnalysisJson() const
+	{
+		AnalysisSources src;
+		src.origin = "game";
+		src.monitor = &_monitor;
+		src.storms = _config.stabilization.stormDryRun ? &_storms : nullptr;
+		src.throttle = &_throttle;
+		if (_services.forms) {
+			src.pluginOf = [forms = _services.forms](FormID id) { return forms->PluginNameOf(id).value_or(std::string()); };
+		}
+		src.sessionStartUnix = _sessionStartUnix;
+		src.nowUnix = UnixNow();
+		return json::Write(BuildAnalysis(src), 2) + "\n";
+	}
+
+	void Runtime::SetOutputDirectory(const std::filesystem::path& dir)
+	{
+		std::lock_guard lock(_filesMutex);
+		_outputDir = dir;
+		_sessionStartUnix = UnixNow();
+		const auto& st = _config.stabilization;
+		if (dir.empty() || !st.enableMonitor || _throttle.Mode() == CoalesceMode::Off || !st.runawayReflagKnown || !st.runawayRememberAcrossSessions) {
+			return;
+		}
+		if (const auto text = ReadTextFile(dir / "RuntimeFramework_Known.json")) {
+			const auto known = KnownRunawaysFromJson(*text, UnixNow(), st.runawayRememberDays);
+			_throttle.Remember(known);
+			_savedKnownVersion = _throttle.KnownVersion();
+			if (!known.empty()) {
+				std::string names;
+				for (const auto& k : known) {
+					names += std::format("{}{} ({})", names.empty() ? "" : ", ", k.script, GatedEventName(k.event));
+				}
+				log::info("Stabilization: remembered {} runaway script(s) from earlier sessions; they re-flag on their first busy second: {}",
+					known.size(), names);
+			}
+		}
+	}
+
+	void Runtime::WriteStabilizationFiles(bool analysis)
+	{
+		std::lock_guard lock(_filesMutex);
+		if (_outputDir.empty()) {
+			return;
+		}
+		const auto& st = _config.stabilization;
+		if (analysis && st.writeAnalysisFile && !WriteTextFileAtomic(_outputDir / "RuntimeFramework_Analysis.json", AnalysisJson())) {
+			log::debug("Stabilization: could not write RuntimeFramework_Analysis.json");
+		}
+		if (st.runawayRememberAcrossSessions && st.runawayReflagKnown && _throttle.Mode() != CoalesceMode::Off) {
+			const auto version = _throttle.KnownVersion();
+			if (version != _savedKnownVersion) {
+				if (WriteTextFileAtomic(_outputDir / "RuntimeFramework_Known.json", KnownRunawaysToJson(_throttle.Known()))) {
+					_savedKnownVersion = version;
+				} else {
+					log::warn("Stabilization: could not write RuntimeFramework_Known.json");
+				}
+			}
+		}
 	}
 
 	void Runtime::OnVMStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects)

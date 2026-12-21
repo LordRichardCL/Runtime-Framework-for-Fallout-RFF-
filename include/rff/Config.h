@@ -133,6 +133,9 @@ namespace rff
 			std::uint32_t runawayClearSeconds{ 30 };
 			float runawayTargetRate{ 2.0f };
 			bool runawayReflagKnown{ true };  // a script flagged once re-flags on its next busy second
+			bool runawayRememberAcrossSessions{ true };  // keep known runaways in RuntimeFramework_Known.json
+			std::uint32_t runawayRememberDays{ 30 };     // forget a known runaway not flagged for this long
+			bool writeAnalysisFile{ true };              // RuntimeFramework_Analysis.json every 60 s
 			std::string runawayExcludeScripts;
 			std::uint32_t stormThreshold{ 30 };       // events/second on one target = storm
 		} stabilization;
