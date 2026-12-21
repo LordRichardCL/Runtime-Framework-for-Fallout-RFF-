@@ -1,6 +1,7 @@
 #include "rff/RunawayThrottle.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 #include "rff/Json.h"
@@ -33,7 +34,6 @@ namespace rff
 				it->second.lastFlagged = std::max(it->second.lastFlagged, k.lastFlagged);
 			}
 		}
-		++_knownVersion;
 	}
 
 	std::vector<KnownRunaway> RunawayThrottle::Known() const
@@ -47,13 +47,105 @@ namespace rff
 		return out;
 	}
 
-	std::uint64_t RunawayThrottle::KnownVersion() const
+	// ================================================= A/B over sessions
+
+	std::string_view ABVerdictName(ABVerdict v) noexcept
 	{
-		std::lock_guard lock(_mutex);
-		return _knownVersion;
+		switch (v) {
+		case ABVerdict::EnforceHelps: return "EnforceHelps";
+		case ABVerdict::NoClearDifference: return "NoClearDifference";
+		case ABVerdict::EnforceWorse: return "EnforceWorse";
+		default: return "NotEnoughData";
+		}
 	}
 
-	std::string KnownRunawaysToJson(const std::vector<KnownRunaway>& known)
+	std::optional<double> RunawayABTotals::Change() const noexcept
+	{
+		if (dryRun.hits == 0 || enforce.hits == 0 || dryRun.errors == 0) {
+			return std::nullopt;
+		}
+		const double dry = static_cast<double>(dryRun.errors) / static_cast<double>(dryRun.hits);
+		const double enf = static_cast<double>(enforce.errors) / static_cast<double>(enforce.hits);
+		return enf / dry - 1.0;
+	}
+
+	ABVerdict RunawayABTotals::Verdict() const noexcept
+	{
+		const auto change = Change();
+		if (!change || dryRun.hits < kMinHits || enforce.hits < kMinHits || dryRun.episodes < kMinEpisodes || enforce.episodes < kMinEpisodes) {
+			return ABVerdict::NotEnoughData;
+		}
+		return *change <= -kClearDifference ? ABVerdict::EnforceHelps : *change >= kClearDifference ? ABVerdict::EnforceWorse : ABVerdict::NoClearDifference;
+	}
+
+	std::string RunawayThrottle::ABSettings() const
+	{
+		return std::format("{} errors/s over {} s, clear {:.0f} s, {:.2f}/s per target{}", _cfg.errorsPerSecond, WindowSeconds(), Secs(_cfg.clear),
+			_cfg.perTargetPerSecond, _cfg.reflagKnown ? ", reflag known" : "");
+	}
+
+	bool RunawayThrottle::RememberAB(const RunawayABTotals& earlier)
+	{
+		std::lock_guard lock(_mutex);
+		if (earlier.Empty() || earlier.settings != ABSettings()) {
+			return false;
+		}
+		_abEarlier = earlier;
+		_alternateFromEnforce = earlier.dryRun.episodes > earlier.enforce.episodes;
+		return true;
+	}
+
+	RunawayABTotals RunawayThrottle::ABTotalsLocked() const
+	{
+		auto out = _abEarlier;
+		out.settings = ABSettings();
+		if (_cfg.alternate) {
+			const auto add = [this](RunawayModeTotals& to, CoalesceMode m) {
+				const auto& b = _byMode[static_cast<std::size_t>(m)];
+				to.episodes += b.episodes;
+				to.errors += b.errors;
+				to.flaggedSeconds += b.flaggedSeconds;
+				to.hits += b.hits;
+				to.heldBack += b.heldBack;
+			};
+			add(out.dryRun, CoalesceMode::DryRun);
+			add(out.enforce, CoalesceMode::Enforce);
+			out.sessions += _episodes > 0 ? 1 : 0;
+		}
+		return out;
+	}
+
+	RunawayABTotals RunawayThrottle::ABTotals() const
+	{
+		std::lock_guard lock(_mutex);
+		return ABTotalsLocked();
+	}
+
+	RunawayABTotals ABTotalsFromJson(std::string_view text)
+	{
+		json::Value root;
+		json::ParseError err;
+		if (!json::Parse(text, root, err) || root["schema"].AsNumber() != 1) {
+			return {};
+		}
+		const auto& ab = root["ab"];
+		const auto count = [](const json::Value& v) { return static_cast<std::uint64_t>(std::clamp(v.AsNumber(), 0.0, 9.0e15)); };
+		const auto read = [&](const json::Value& v, RunawayModeTotals& to) {
+			to.episodes = static_cast<std::uint32_t>(std::min<std::uint64_t>(count(v["episodes"]), 0xFFFFFFFFu));
+			to.errors = count(v["errors"]);
+			to.flaggedSeconds = static_cast<std::int64_t>(count(v["flaggedSeconds"]));
+			to.hits = count(v["hits"]);
+			to.heldBack = count(v["heldBack"]);
+		};
+		RunawayABTotals out;
+		out.settings = ab["settings"].AsString();
+		out.sessions = static_cast<std::uint32_t>(std::min<std::uint64_t>(count(ab["sessions"]), 0xFFFFFFFFu));
+		read(ab["dryRun"], out.dryRun);
+		read(ab["enforce"], out.enforce);
+		return out;
+	}
+
+	std::string KnownRunawaysToJson(const std::vector<KnownRunaway>& known, const RunawayABTotals& ab)
 	{
 		json::Array list;
 		for (const auto& k : known) {
@@ -66,8 +158,25 @@ namespace rff
 		}
 		json::Object root;
 		root.emplace_back("schema", json::Num(1));
-		root.emplace_back("comment", json::Str("Scripts RFF caught in a runaway error loop; they re-flag on their first busy second. Delete this file to forget them."));
+		root.emplace_back("comment", json::Str("Scripts RFF caught in a runaway error loop; they re-flag on their first busy second. Also the Alternate A/B totals. Delete this file to forget both."));
 		root.emplace_back("known", json::Value(std::move(list)));
+		if (!ab.Empty()) {
+			const auto mode = [](const RunawayModeTotals& m) {
+				json::Object o;
+				o.emplace_back("episodes", json::Num(m.episodes));
+				o.emplace_back("errors", json::Num(static_cast<double>(m.errors)));
+				o.emplace_back("flaggedSeconds", json::Num(static_cast<double>(m.flaggedSeconds)));
+				o.emplace_back("hits", json::Num(static_cast<double>(m.hits)));
+				o.emplace_back("heldBack", json::Num(static_cast<double>(m.heldBack)));
+				return json::Value(std::move(o));
+			};
+			json::Object o;
+			o.emplace_back("settings", json::Str(ab.settings));
+			o.emplace_back("sessions", json::Num(ab.sessions));
+			o.emplace_back("dryRun", mode(ab.dryRun));
+			o.emplace_back("enforce", mode(ab.enforce));
+			root.emplace_back("ab", json::Value(std::move(o)));
+		}
 		return json::Write(json::Value(std::move(root)), 2) + "\n";
 	}
 
@@ -178,6 +287,15 @@ namespace rff
 		return std::chrono::duration_cast<std::chrono::seconds>(now - _origin).count();
 	}
 
+	RunawayFlag* RunawayThrottle::FlagOf(const Track& t)
+	{
+		// By id, not index: dropping old entries shifts the indexes of the others.
+		if (!t.flagged || t.flagId < _historyDropped || t.flagId - _historyDropped >= _history.size()) {
+			return nullptr;
+		}
+		return &_history[static_cast<std::size_t>(t.flagId - _historyDropped)];
+	}
+
 	std::uint32_t RunawayThrottle::WindowSeconds() const noexcept
 	{
 		const auto s = std::chrono::duration_cast<std::chrono::seconds>(_cfg.sustain).count();
@@ -252,7 +370,7 @@ namespace rff
 				// together (two OnHit handlers on one hit) share it.
 				if (active == 0) {
 					if (Alternating()) {
-						const auto m = (_episodes % 2 == 0) ? CoalesceMode::DryRun : CoalesceMode::Enforce;
+						const auto m = ((_episodes % 2 == 0) != _alternateFromEnforce) ? CoalesceMode::DryRun : CoalesceMode::Enforce;
 						_mode.store(m, std::memory_order_relaxed);
 					}
 					++_episodes;
@@ -266,7 +384,6 @@ namespace rff
 					++k.flags;
 					k.lastFlagged = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 					k.fromEarlierSession = false;
-					++_knownVersion;
 				}
 				++_activeCount[static_cast<std::size_t>(ev)];
 				++_stats.flags;
@@ -278,8 +395,9 @@ namespace rff
 				_history.push_back(std::move(f));
 				while (_history.size() > kHistory && !_history.front().active) {
 					_history.pop_front();
+					++_historyDropped;
 				}
-				t.flagIndex = _history.size() - 1;
+				t.flagId = _historyDropped + _history.size() - 1;
 				if (reflag) {
 					log::warn("Stabilization: runaway script {} is back ({} errors in 1 s from its {} handler; {}, so no 10 s wait); {} deliveries limited to {:.1f}/s per target{}{}",
 						key, t.count, GatedEventName(ev), fromEarlier ? "known from an earlier session" : "flagged before", GatedEventName(ev), _cfg.perTargetPerSecond,
@@ -292,11 +410,10 @@ namespace rff
 						Alternating() ? std::format(" [Alternate A/B: episode {} on {}]", _episodes, CoalesceModeName(Mode())) : std::string());
 				}
 			}
-			if (t.flagged && t.flagIndex < _history.size()) {
-				auto& f = _history[t.flagIndex];
-				f.peakErrorsPerSecond = std::max(f.peakErrorsPerSecond, t.count);
+			if (auto* f = FlagOf(t)) {
+				f->peakErrorsPerSecond = std::max(f->peakErrorsPerSecond, t.count);
 				if (high) {
-					f.end = now;
+					f->end = now;
 				}
 			}
 			// Quiet seconds between the closed one and now.
@@ -323,9 +440,9 @@ namespace rff
 		if (t.flagged) {
 			++_byMode[static_cast<std::size_t>(Mode())].errors;
 		}
-		if (t.flagged && t.flagIndex < _history.size()) {
-			++_history[t.flagIndex].errorsWhileFlagged;
-			_history[t.flagIndex].lastError = now;
+		if (auto* f = FlagOf(t)) {
+			++f->errorsWhileFlagged;
+			f->lastError = now;
 		}
 	}
 
@@ -336,17 +453,16 @@ namespace rff
 		for (auto& [k, t] : _tracks) {
 			Roll(t, k.first, k.second, second, now);
 			if (t.flagged && second - t.lastHighSecond >= clear) {
+				if (auto* f = FlagOf(t)) {
+					f->active = false;
+					// End at the last error, so the quiet wait before unflagging doesn't dilute the rate.
+					f->end = f->lastError > f->start ? f->lastError : now;
+				}
 				t.flagged = false;
 				t.window.clear();
 				t.windowSum = 0;
 				t.peak = 0;
 				--_activeCount[static_cast<std::size_t>(k.second)];
-				if (t.flagIndex < _history.size()) {
-					auto& f = _history[t.flagIndex];
-					f.active = false;
-					// End at the last error, so the quiet wait before unflagging doesn't dilute the rate.
-					f.end = f.lastError > f.start ? f.lastError : now;
-				}
 				log::info("Stabilization: runaway script {} quiet for {} s; {} deliveries back to normal", k.first, clear, GatedEventName(k.second));
 			}
 		}
@@ -510,8 +626,27 @@ namespace rff
 				remembered = std::format("  remembered from earlier sessions, not seen yet: {}\n", names);
 			}
 		}
+		// The A/B added up over sessions, with a verdict once there's enough of it.
+		std::string overall;
+		if (const auto ab = ABTotalsLocked(); _cfg.alternate && !ab.Empty()) {
+			const auto side = [](const RunawayModeTotals& m) {
+				return std::format("{} {} errors per hit ({} hits, {} episodes)", CoalesceModeName(m.mode),
+					m.hits ? std::format("{:.1f}", static_cast<double>(m.errors) / static_cast<double>(m.hits)) : std::string("-"), m.hits, m.episodes);
+			};
+			std::string verdict;
+			const double pct = std::abs(ab.Change().value_or(0.0)) * 100.0;
+			switch (ab.Verdict()) {
+			case ABVerdict::EnforceHelps: verdict = std::format("Enforce helps: {:.0f}% fewer errors per hit", pct); break;
+			case ABVerdict::EnforceWorse: verdict = std::format("Enforce is worse: {:.0f}% more errors per hit", pct); break;
+			case ABVerdict::NoClearDifference: verdict = "no clear difference (under 20%)"; break;
+			default:
+				verdict = std::format("not enough data yet (needs {} hits and {} episodes on each)", RunawayABTotals::kMinHits, RunawayABTotals::kMinEpisodes);
+			}
+			overall = std::format("  A/B over {} session{}: {} | {} => {}\n", ab.sessions, ab.sessions == 1 ? "" : "s", side(ab.dryRun), side(ab.enforce), verdict);
+		}
 		if (_stats.flags == 0) {
 			r += "no runaway scripts\n";
+			r += overall;
 			r += closest;
 			r += remembered;
 			return r;
@@ -541,6 +676,7 @@ namespace rff
 		if (!byMode.empty()) {
 			r += std::format("  while flagged, by mode: {}  (fewer errors per hit on Enforce = the throttle helps)\n", byMode);
 		}
+		r += overall;
 		r += closest;
 		r += remembered;
 		return r;

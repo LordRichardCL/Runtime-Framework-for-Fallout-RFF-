@@ -226,7 +226,7 @@ namespace rff
 		std::atomic<bool> _dumpReportPending{ false };
 		std::filesystem::path _outputDir;
 		std::mutex _filesMutex;
-		std::uint64_t _savedKnownVersion{ 0 };
+		std::string _savedKnown;  // RuntimeFramework_Known.json as last read or written
 		std::int64_t _sessionStartUnix{ 0 };
 
 		// Timers: (handle, script) -> timerId -> task id

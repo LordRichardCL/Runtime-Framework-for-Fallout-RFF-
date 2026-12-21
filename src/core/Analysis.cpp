@@ -168,6 +168,26 @@ namespace rff
 				byMode.emplace_back(std::move(o));
 			}
 			t.emplace_back("byMode", json::Value(std::move(byMode)));
+			if (const auto ab = src.throttle->ABTotals(); !ab.Empty()) {
+				const auto side = [](const RunawayModeTotals& m) {
+					json::Object o;
+					o.emplace_back("episodes", json::Num(m.episodes));
+					o.emplace_back("errors", json::Num(static_cast<double>(m.errors)));
+					o.emplace_back("hits", json::Num(static_cast<double>(m.hits)));
+					o.emplace_back("heldBack", json::Num(static_cast<double>(m.heldBack)));
+					o.emplace_back("errorsPerHit", m.hits ? json::Num(static_cast<double>(m.errors) / static_cast<double>(m.hits)) : json::Value());
+					return json::Value(std::move(o));
+				};
+				json::Object o;
+				o.emplace_back("sessions", json::Num(ab.sessions));
+				o.emplace_back("settings", json::Str(ab.settings));
+				o.emplace_back("dryRun", side(ab.dryRun));
+				o.emplace_back("enforce", side(ab.enforce));
+				const auto change = ab.Change();
+				o.emplace_back("change", change ? json::Num(*change) : json::Value());
+				o.emplace_back("verdict", json::Str(std::string(ABVerdictName(ab.Verdict()))));
+				t.emplace_back("abAllSessions", json::Value(std::move(o)));
+			}
 			json::Array flags;
 			const auto now = Clock::now();
 			for (const auto& f : src.throttle->Flags()) {

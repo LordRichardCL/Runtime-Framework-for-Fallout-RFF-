@@ -85,8 +85,6 @@ namespace rff
 		bool fromEarlierSession{ false };  // loaded at startup, not flagged yet this session
 	};
 
-	// The file that carries known runaways between sessions (schema 1).
-	[[nodiscard]] std::string KnownRunawaysToJson(const std::vector<KnownRunaway>& known);
 	// Entries older than maxAgeDays (by lastFlagged, against nowUnix) are dropped.
 	[[nodiscard]] std::vector<KnownRunaway> KnownRunawaysFromJson(std::string_view text, std::int64_t nowUnix, std::uint32_t maxAgeDays);
 
@@ -108,6 +106,40 @@ namespace rff
 		std::uint64_t hits{ 0 };           // deliverable events while flagged
 		std::uint64_t heldBack{ 0 };       // held back, or would be on DryRun
 	};
+
+	// The Alternate A/B, added up over sessions: one session has too few hits to
+	// tell the modes apart. Only sessions on Alternate count, and only while the
+	// thresholds stay the same (settings): other numbers aren't comparable.
+	enum class ABVerdict : std::uint8_t
+	{
+		NotEnoughData,
+		EnforceHelps,
+		NoClearDifference,
+		EnforceWorse
+	};
+	[[nodiscard]] std::string_view ABVerdictName(ABVerdict v) noexcept;
+	struct RunawayABTotals
+	{
+		static constexpr std::uint64_t kMinHits = 100;     // per mode, before a verdict
+		static constexpr std::uint32_t kMinEpisodes = 5;   // per mode
+		static constexpr double kClearDifference = 0.20;   // relative change that counts
+
+		std::string settings;         // thresholds the totals were measured with
+		std::uint32_t sessions{ 0 };  // sessions with at least one episode
+		RunawayModeTotals dryRun{ CoalesceMode::DryRun };
+		RunawayModeTotals enforce{ CoalesceMode::Enforce };
+
+		[[nodiscard]] bool Empty() const noexcept { return dryRun.episodes == 0 && enforce.episodes == 0; }
+		// Errors per hit on Enforce relative to DryRun: -0.3 = 30% fewer. nullopt without hits.
+		[[nodiscard]] std::optional<double> Change() const noexcept;
+		[[nodiscard]] ABVerdict Verdict() const noexcept;
+	};
+
+	// The file that carries known runaways and the A/B totals between sessions (schema 1).
+	[[nodiscard]] std::string KnownRunawaysToJson(const std::vector<KnownRunaway>& known, const RunawayABTotals& ab = {});
+	// Empty totals if the file has none (written before 0.14.0) or can't be read.
+	[[nodiscard]] RunawayABTotals ABTotalsFromJson(std::string_view text);
+
 	struct RunawayNearMiss
 	{
 		std::string script;
@@ -157,8 +189,11 @@ namespace rff
 		// Known runaways: re-flag on their first busy second (bRunawayReflagKnown).
 		void Remember(const std::vector<KnownRunaway>& known);  // from an earlier session
 		[[nodiscard]] std::vector<KnownRunaway> Known() const;
-		// Bumped whenever the known set changes: save the file when it moves.
-		[[nodiscard]] std::uint64_t KnownVersion() const;
+
+		// A/B totals from earlier sessions. False (and ignored) if they were measured
+		// with other thresholds. The first episode goes to the mode that is behind.
+		bool RememberAB(const RunawayABTotals& earlier);
+		[[nodiscard]] RunawayABTotals ABTotals() const;  // earlier sessions + this one
 
 		// From the handler frame of a Papyrus stack (innermost first): which gated
 		// event, and the receiving script. False if no such frame.
@@ -174,7 +209,7 @@ namespace rff
 			std::int64_t lastHighSecond{ -1 };  // last second the window average was at the rate
 			std::uint32_t peak{ 0 };
 			bool flagged{ false };
-			std::size_t flagIndex{ 0 };      // into _history while flagged
+			std::uint64_t flagId{ 0 };       // its _history entry while flagged (see FlagOf)
 		};
 		struct Bucket
 		{
@@ -189,6 +224,10 @@ namespace rff
 		[[nodiscard]] std::uint32_t MinBusySeconds() const noexcept;
 		void ExpireLocked(TimePoint now);
 		std::int64_t SecondOf(TimePoint now);
+		// The history entry of a flagged track; nullptr if it isn't flagged.
+		[[nodiscard]] RunawayFlag* FlagOf(const Track& t);
+		[[nodiscard]] RunawayABTotals ABTotalsLocked() const;
+		[[nodiscard]] std::string ABSettings() const;
 
 		RunawayThrottleConfig _cfg;
 		mutable std::mutex _mutex;
@@ -197,8 +236,10 @@ namespace rff
 		std::map<std::pair<std::string, GatedEvent>, Track> _tracks;  // (lower-case script, event)
 		std::unordered_map<std::uint64_t, Bucket> _buckets;             // (event, target)
 		std::deque<RunawayFlag> _history;
+		std::uint64_t _historyDropped{ 0 };  // entries dropped from the front: _history[i] has id _historyDropped + i
 		std::map<std::pair<std::string, GatedEvent>, KnownRunaway> _known;  // flagged this session or remembered
-		std::uint64_t _knownVersion{ 0 };
+		RunawayABTotals _abEarlier;       // earlier sessions
+		bool _alternateFromEnforce{ false };  // DryRun is ahead: start this session on Enforce
 		std::uint32_t _episodes{ 0 };  // stretches with something flagged
 		std::uint32_t _activeCount[static_cast<std::size_t>(GatedEvent::Count)]{};
 		RunawayStats _stats;

@@ -523,6 +523,9 @@ sRunawayThrottle = DryRun
 		const auto k = next.Throttle().Known();
 		CHECK_EQ(k.size(), 1u);
 		CHECK(k[0].fromEarlierSession);
+		// The last session's analysis is kept aside, not overwritten.
+		CHECK(std::filesystem::exists(dir / "RuntimeFramework_Analysis_Previous.json"));
+		CHECK(!std::filesystem::exists(dir / "RuntimeFramework_Analysis.json"));
 	}
 	// Off when the INI says so.
 	{
@@ -534,4 +537,107 @@ sRunawayThrottle = DryRun
 		CHECK(rt.Throttle().Known().empty());
 	}
 	std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("Throttle: flags stay on their own script once the history is full")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;
+	RunawayThrottle r(c);
+	r.Remember({ { "a", GatedEvent::Hit, 1, 0, false }, { "b", GatedEvent::Hit, 1, 0, false } });
+	// 20 fights, two scripts flagging together in each: 40 flags, 16 kept.
+	const auto t0 = Clock::now();
+	for (int fight = 0; fight < 20; ++fight) {
+		const auto t = t0 + std::chrono::seconds(fight * 60);
+		for (int s = 0; s < 3; ++s) {
+			Loop(r, "a", 40, 1, t + std::chrono::seconds(s));
+			Loop(r, "b", 15, 1, t + std::chrono::seconds(s));
+		}
+		for (int s = 3; s < 60; ++s) {
+			r.Tick(t + std::chrono::seconds(s));
+		}
+	}
+	CHECK_EQ(r.Stats().flags, 40u);
+	const auto flags = r.Flags();
+	CHECK_EQ(flags.size(), 16u);  // a stale [active] entry at the front would stop the trimming
+	for (const auto& f : flags) {
+		CHECK(!f.active);
+		CHECK_EQ(f.peakErrorsPerSecond, f.script == "a" ? 40u : 15u);
+		CHECK_EQ(f.errorsWhileFlagged, f.script == "a" ? 80u : 30u);
+	}
+}
+
+TEST_CASE("Throttle: the Alternate A/B adds up over sessions and gives a verdict when there's enough data")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::DryRun;
+	c.alternate = true;
+	// One session: `fights` fights, one flag each; hits every 100 ms on one target, 5 errors per delivered hit.
+	const auto session = [&](RunawayThrottle& r, int fights) {
+		const auto t0 = Clock::now();
+		for (int fight = 0; fight < fights; ++fight) {
+			const auto t = t0 + std::chrono::seconds(fight * 60);
+			for (int i = 0; i < 40; ++i) {
+				const auto at = t + std::chrono::milliseconds(i * 100);
+				if (r.Admit(GatedEvent::Hit, 0x14, true, at)) {
+					for (int e = 0; e < 5; ++e) {
+						r.OnHandlerError("a", GatedEvent::Hit, at);
+					}
+				}
+			}
+			for (int s = 5; s < 60; ++s) {
+				r.Tick(t + std::chrono::seconds(s));
+			}
+		}
+	};
+	RunawayThrottle one(c);
+	one.Remember({ { "a", GatedEvent::Hit, 1, 0, false } });
+	session(one, 3);  // DryRun, Enforce, DryRun
+	auto ab = one.ABTotals();
+	CHECK_EQ(ab.sessions, 1u);
+	CHECK_EQ(ab.dryRun.episodes, 2u);
+	CHECK_EQ(ab.enforce.episodes, 1u);
+	CHECK(ab.Verdict() == ABVerdict::NotEnoughData);
+	CHECK(one.Report().find("not enough data yet") != std::string::npos);
+
+	const auto back = ABTotalsFromJson(KnownRunawaysToJson(one.Known(), ab));
+	CHECK(back.settings == ab.settings);
+	CHECK_EQ(back.dryRun.hits, ab.dryRun.hits);
+	CHECK_EQ(back.enforce.errors, ab.enforce.errors);
+
+	RunawayThrottle two(c);
+	two.Remember({ { "a", GatedEvent::Hit, 1, 0, false } });
+	CHECK(two.RememberAB(back));
+	session(two, 1);  // DryRun is ahead, so this one goes to Enforce
+	CHECK_EQ(two.ABTotals().enforce.episodes, 2u);
+	CHECK_EQ(two.ABTotals().dryRun.episodes, 2u);
+
+	RunawayThrottle three(c);
+	three.Remember({ { "a", GatedEvent::Hit, 1, 0, false } });
+	CHECK(three.RememberAB(two.ABTotals()));
+	session(three, 8);
+	ab = three.ABTotals();
+	CHECK_EQ(ab.sessions, 3u);
+	CHECK(ab.Verdict() == ABVerdict::EnforceHelps);
+	CHECK(three.Report().find("A/B over 3 sessions") != std::string::npos);
+	CHECK(three.Report().find("Enforce helps") != std::string::npos);
+
+	// Other thresholds: not comparable, start over.
+	auto other = c;
+	other.errorsPerSecond = 20;
+	RunawayThrottle fresh(other);
+	CHECK(!fresh.RememberAB(ab));
+	CHECK(fresh.ABTotals().Empty());
+	// A session on a fixed mode carries the totals along without adding to them.
+	auto fixed = c;
+	fixed.alternate = false;
+	fixed.mode = CoalesceMode::Enforce;
+	RunawayThrottle plain(fixed);
+	plain.Remember({ { "a", GatedEvent::Hit, 1, 0, false } });
+	CHECK(plain.RememberAB(ab));
+	session(plain, 2);
+	CHECK_EQ(plain.ABTotals().enforce.hits, ab.enforce.hits);
+	CHECK_EQ(plain.ABTotals().sessions, 3u);
+	// A file from 0.13.0 has no totals.
+	CHECK(ABTotalsFromJson(R"({"schema":1,"known":[]})").Empty());
 }

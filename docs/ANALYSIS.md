@@ -1,13 +1,14 @@
 # Analysis files and offline replay
 
-Since 0.13.0, RFF writes what it has learned about the session to two JSON files next to `RuntimeFramework.log` (the F4SE log folder, usually `Documents\My Games\Fallout4\F4SE`). These files feed the planned additions: the MCM page, the Multiplexer feed and future detectors. They read one stable file instead of parsing the human log.
+Since 0.13.0, RFF writes what it has learned about the session to JSON files next to `RuntimeFramework.log` (the F4SE log folder, usually `Documents\My Games\Fallout4\F4SE`). These files feed the planned additions: the MCM page, the Multiplexer feed and future detectors. They read one stable file instead of parsing the human log.
 
 | File | Written | Switch |
 |---|---|---|
-| `RuntimeFramework_Analysis.json` | Every 60 s and at shutdown (atomically: written to a `.tmp` file, then renamed) | `bWriteAnalysisFile` (default on) |
-| `RuntimeFramework_Known.json` | When the set of known runaway scripts changes, and at shutdown | `bRunawayRememberAcrossSessions` (default on) |
+| `RuntimeFramework_Analysis.json` | Every 60 s (atomically: written to a `.tmp` file, then renamed). The game gives plugins no reliable exit signal, so the last minute may be missing | `bWriteAnalysisFile` (default on) |
+| `RuntimeFramework_Analysis_Previous.json` | At startup: the last session's analysis file, renamed. After a crash and a restart, the crashed session is here (0.14.0) | same |
+| `RuntimeFramework_Known.json` | Within 10 s of a change in the known runaway scripts or the A/B totals | `bRunawayRememberAcrossSessions` (default on) |
 
-Both files carry `"schema": 1`. Fields are only added within a schema version. A rename or removal bumps it, and a reader should ignore an unknown schema.
+The files carry `"schema": 1`. Fields are only added within a schema version. A rename or removal bumps it, and a reader should ignore an unknown schema.
 
 ## `RuntimeFramework_Known.json`: runaway scripts across sessions
 
@@ -16,12 +17,22 @@ Both files carry `"schema": 1`. Fields are only added within a schema version. A
   "schema": 1,
   "comment": "Scripts RFF caught in a runaway error loop; ...",
   "known": [
-    { "script": "followersscript", "event": "OnHit", "flags": 5, "lastFlaggedUnix": 1797889280 }
-  ]
+    { "script": "followersscript", "event": "OnHit", "flags": 5, "lastFlagged": 1797889280 }
+  ],
+  "ab": {
+    "settings": "10 errors/s over 10 s, clear 30 s, 2.00/s per target, reflag known",
+    "sessions": 3,
+    "dryRun":  { "episodes": 7, "errors": 1400, "flaggedSeconds": 310, "hits": 280, "heldBack": 190 },
+    "enforce": { "episodes": 7, "errors": 420, "flaggedSeconds": 290, "hits": 270, "heldBack": 186 }
+  }
 }
 ```
 
-At startup RFF loads this file and treats each script as already flagged once. With `bRunawayReflagKnown` on, the script then re-flags on the **first** second of its first burst in the new session, not after the 10 s window. Entries not flagged for `iRunawayRememberDays` (default 30) are dropped. **Delete the file to forget every script.** Excluding a script with `sRunawayExcludeScripts` still wins over this file.
+At startup RFF loads this file and treats each script as already flagged once. With `bRunawayReflagKnown` on, the script then re-flags on the **first** second of its first burst in the new session, not after the 10 s window. Entries not flagged for `iRunawayRememberDays` (default 30) are dropped. **Delete the file to forget every script, and the A/B totals.** Excluding a script with `sRunawayExcludeScripts` still wins over this file.
+
+`ab` (0.14.0) holds the Alternate A/B totals over all sessions. Only sessions on `sRunawayThrottle = Alternate` add to it. If the thresholds in `settings` change, the old totals aren't comparable and are dropped. The numbers above are made up.
+
+The report and `abAllSessions.verdict` give a verdict once each mode has at least 100 hits and 5 episodes: `EnforceHelps` (at least 20% fewer errors per hit), `EnforceWorse` (at least 20% more) or `NoClearDifference`. Before that it's `NotEnoughData`. These limits are a rule of thumb, not a statistical test.
 
 ## `RuntimeFramework_Analysis.json`: the session snapshot
 
@@ -31,12 +42,14 @@ At startup RFF loads this file and treats each script as already flagged once. W
 | `vm` | VM load level, running/suspended stacks (current, average and peak), stack dumps, errors, warnings, `messages`, `analysedMessages`, error rate and peak, `errorFlood` | MCM page, indicator history |
 | `scripts[]` | Top 25 scripts by errors: errors, warnings, errors in stack dumps, last function/message/object, `ignored`, and `objectForm`/`objectFormPlugin` parsed from the object text | MCM page, Multiplexer feed |
 | `storms` | `stormSeconds`, plus `top[]` storm targets with event, deliveries, would-deliver, peak per second, reduction and the dominant object/source with their plugins | Future detectors |
-| `runaway` | Mode, `alternate`, thresholds, `flags`, `episodes`, `byMode[]` (errors, flagged seconds, hits, held back, `errorsPerHit` or `null`), `recentFlags[]`, `closestUnflagged`, `known[]` (with `seenThisSession`) | A/B verdicts, MCM page |
+| `runaway` | Mode, `alternate`, thresholds, `flags`, `episodes`, `byMode[]` (errors, flagged seconds, hits, held back, `errorsPerHit` or `null`), `abAllSessions` (the A/B over all sessions, with `change` and `verdict`), `recentFlags[]`, `closestUnflagged`, `known[]` (with `seenThisSession`) | A/B verdicts, MCM page |
 | `plugins[]` | One row per plugin: script errors and warnings, storm events and would-deliver, and the scripts involved | **The Multiplexer feed:** which source plugins misbehave, so a merge can be checked or a plugin left out |
 
 Notes:
 
 - `objectFormPlugin` is looked up from `objectForm` in the running game's load order; replays leave it `null`.
+- `plugins[]` is built from the top 25 scripts and storms. A script's errors all go to the plugin of the last object it failed on, so a script attached to objects from several plugins is credited to one of them.
+- Text that isn't valid UTF-8 (accented names from the game) is written as Latin-1 escapes, so the file always parses.
 - Numbers that aren't defined, such as errors per hit with no hits, are `null`, not 0.
 - `recentFlags[].seconds` runs from the flag to the last error while flagged. A first flag lands late in a burst, so short values are normal.
 

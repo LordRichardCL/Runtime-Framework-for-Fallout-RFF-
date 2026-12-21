@@ -68,3 +68,12 @@ TEST_CASE("PapyrusLog: timestamps, severities and stack lines become messages")
 	CHECK(!reader.Next(m));
 	CHECK_EQ(reader.Lines(), 6u);
 }
+
+TEST_CASE("Json: bytes that aren't UTF-8 are written as Latin-1, so strict readers accept the file")
+{
+	CHECK(json::Write(json::Str("Caf\xC3\xA9")) == "\"Caf\xC3\xA9\"");       // valid UTF-8 passes through
+	CHECK(json::Write(json::Str("Caf\xE9 x")) == "\"Caf\\u00e9 x\"");          // Windows-1252 from the game
+	CHECK(json::Write(json::Str("cut \xE2\x80")) == "\"cut \\u00e2\\u0080\"");  // truncated character
+	CHECK(json::Write(json::Str("\xC0\x80")) == "\"\\u00c0\\u0080\"");          // overlong form
+	CHECK(json::Write(json::Str("\xF0\x9F\x98\x80")) == "\"\xF0\x9F\x98\x80\"");
+}

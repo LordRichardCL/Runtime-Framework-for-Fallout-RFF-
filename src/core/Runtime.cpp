@@ -547,13 +547,26 @@ namespace rff
 		_outputDir = dir;
 		_sessionStartUnix = UnixNow();
 		const auto& st = _config.stabilization;
+		if (!dir.empty() && st.enableMonitor && st.writeAnalysisFile) {
+			// Keep the last session's analysis: after a crash, the restart would
+			// otherwise overwrite it within a minute.
+			std::error_code ec;
+			std::filesystem::rename(dir / "RuntimeFramework_Analysis.json", dir / "RuntimeFramework_Analysis_Previous.json", ec);
+		}
 		if (dir.empty() || !st.enableMonitor || _throttle.Mode() == CoalesceMode::Off || !st.runawayReflagKnown || !st.runawayRememberAcrossSessions) {
 			return;
 		}
 		if (const auto text = ReadTextFile(dir / "RuntimeFramework_Known.json")) {
 			const auto known = KnownRunawaysFromJson(*text, UnixNow(), st.runawayRememberDays);
 			_throttle.Remember(known);
-			_savedKnownVersion = _throttle.KnownVersion();
+			if (const auto ab = ABTotalsFromJson(*text); !ab.Empty()) {
+				if (_throttle.RememberAB(ab)) {
+					log::info("Stabilization: A/B totals from {} earlier session(s) loaded", ab.sessions);
+				} else {
+					log::info("Stabilization: A/B totals from earlier sessions dropped: measured with other thresholds ({})", ab.settings);
+				}
+			}
+			_savedKnown = KnownRunawaysToJson(_throttle.Known(), _throttle.ABTotals());
 			if (!known.empty()) {
 				std::string names;
 				for (const auto& k : known) {
@@ -576,10 +589,11 @@ namespace rff
 			log::debug("Stabilization: could not write RuntimeFramework_Analysis.json");
 		}
 		if (st.runawayRememberAcrossSessions && st.runawayReflagKnown && _throttle.Mode() != CoalesceMode::Off) {
-			const auto version = _throttle.KnownVersion();
-			if (version != _savedKnownVersion) {
-				if (WriteTextFileAtomic(_outputDir / "RuntimeFramework_Known.json", KnownRunawaysToJson(_throttle.Known()))) {
-					_savedKnownVersion = version;
+			const auto known = _throttle.Known();
+			auto text = KnownRunawaysToJson(known, _throttle.ABTotals());
+			if (!known.empty() && text != _savedKnown) {
+				if (WriteTextFileAtomic(_outputDir / "RuntimeFramework_Known.json", text)) {
+					_savedKnown = std::move(text);
 				} else {
 					log::warn("Stabilization: could not write RuntimeFramework_Known.json");
 				}

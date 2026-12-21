@@ -361,11 +361,45 @@ namespace rff::json
 
 	namespace
 	{
+		// Length of the valid UTF-8 multi-byte sequence s starts with; 0 if it isn't one.
+		std::size_t Utf8Length(std::string_view s) noexcept
+		{
+			const auto at = [&](std::size_t i) { return static_cast<unsigned char>(s[i]); };
+			const auto lead = at(0);
+			const std::size_t n = lead >= 0xC2 && lead <= 0xDF ? 2 : (lead & 0xF0) == 0xE0 ? 3 : lead >= 0xF0 && lead <= 0xF4 ? 4 : 0;
+			if (n == 0 || s.size() < n) {
+				return 0;
+			}
+			for (std::size_t i = 1; i < n; ++i) {
+				if ((at(i) & 0xC0) != 0x80) {
+					return 0;
+				}
+			}
+			// Overlong forms, surrogates and values past U+10FFFF.
+			if ((lead == 0xE0 && at(1) < 0xA0) || (lead == 0xED && at(1) > 0x9F) || (lead == 0xF0 && at(1) < 0x90) || (lead == 0xF4 && at(1) > 0x8F)) {
+				return 0;
+			}
+			return n;
+		}
+
 		void WriteString(std::string& out, std::string_view s)
 		{
 			out += '"';
-			for (const char ch : s) {
+			for (std::size_t i = 0; i < s.size(); ++i) {
+				const char ch = s[i];
 				const auto c = static_cast<unsigned char>(ch);
+				if (c >= 0x80) {
+					// The game's own strings are often Windows-1252 (accented names), and
+					// truncation can cut a character in half: strict readers reject the
+					// whole file over one such byte. Write it as Latin-1 instead.
+					if (const auto n = Utf8Length(s.substr(i)); n > 0) {
+						out.append(s.substr(i, n));
+						i += n - 1;
+					} else {
+						out += std::format("\\u{:04x}", static_cast<unsigned>(c));
+					}
+					continue;
+				}
 				switch (c) {
 				case '"': out += "\\\""; break;
 				case '\\': out += "\\\\"; break;
@@ -376,7 +410,7 @@ namespace rff::json
 					if (c < 0x20) {
 						out += std::format("\\u{:04x}", static_cast<unsigned>(c));
 					} else {
-						out += ch;  // UTF-8 bytes pass through
+						out += ch;
 					}
 				}
 			}

@@ -2,7 +2,7 @@
 
 ## Done
 
-- **Core runtime** (engine-agnostic; 123 unit tests; clean under ASan, UBSan and TSan):
+- **Core runtime** (engine-agnostic; 126 unit tests; clean under ASan, UBSan and TSan):
   - event bus, task manager, data store, caches, rule engine (JSON + CSV), safety net, persistence, C API;
   - in-game self-test logic.
 - **F4SE adapter** on [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4), pinned as a submodule:
@@ -26,7 +26,7 @@
 
 ## Now: is the runaway throttle worth having?
 
-In the tenth session the follower `OnHit` loop came in 2–6 s bursts, and the throttle flagged too late to act. 0.12.0 re-flags known scripts on their first second, and 0.13.0 carries that over to the next session. A session or two on `Alternate` should give enough hits on each side to compare **errors per hit**:
+In the tenth session the follower `OnHit` loop came in 2–6 s bursts, and the throttle flagged too late to act. 0.12.0 re-flags known scripts on their first second, and 0.13.0 carries that over to the next session. 0.14.0 adds the `Alternate` totals up over sessions and prints a verdict on **errors per hit** once each mode has 100 hits and 5 episodes:
 
 - **Enforce clearly lower:** keep the throttle and consider making `Enforce` the default.
 - **No difference:** the loop costs per registration rather than per delivery, so spreading hits out can't help. Then the throttle stays as a reporting tool and the fix belongs in the mod (or, here, the Multiplexer's merge).
@@ -37,7 +37,7 @@ These read `RuntimeFramework_Analysis.json` (or `GetDiagnostics` live), so each 
 
 1. **MCM page:** load level, live counters, top scripts, runaway flags and A/B result, plus buttons for rule reload and the throttle mode. It needs the `RuntimeFramework.esl` + `RFF:Bootstrap` quest shipped with compiled `.pex` scripts.
 2. **Multiplexer feed:** `plugins[]` names the source plugins whose scripts error or storm. The contract to define with the Multiplexer: map a merged plugin's forms back to its sources, so a merged `Dummy_Plugin_NN.esp` row is attributed to the original addons, plus hot reload of rule origins. The C API already supports the needed operations.
-3. **Cross-session trends:** keep the last N analysis files, so a script that errors more after an update or a merge stands out.
+3. **Cross-session trends:** the previous session's file is kept (0.14.0). Next is comparing the two, so a script that errors more after an update or a merge stands out.
 
 ## Later
 
