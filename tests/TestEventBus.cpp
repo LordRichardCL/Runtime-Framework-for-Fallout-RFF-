@@ -368,3 +368,25 @@ TEST_CASE("EventBus: receivers are (handle, script) — scripts on one object ar
 	CHECK(loaded.bus.Deserialize(r, nullptr));
 	CHECK(ScriptNames::Name(loaded.bus.ListSubscriptions().at(0).receiver.script) == "ModB:Other");
 }
+
+TEST_CASE("EventBus: threads publishing the same new custom name share one id")
+{
+	Bus h;
+	for (std::uint32_t round = 1; round <= 500; ++round) {
+		const auto name = "SameName" + std::to_string(round);
+		std::atomic<int> ready{ 0 };
+		std::vector<std::thread> threads;
+		for (int i = 0; i < 4; ++i) {
+			threads.emplace_back([&] {
+				++ready;
+				while (ready.load() < 4) {}  // all at once: the race is a few hundred ns wide
+				h.bus.PublishCustom(name, Event{});
+			});
+		}
+		for (auto& t : threads) {
+			t.join();
+		}
+		CHECK(IEquals(h.bus.CustomName(round), name));
+		CHECK(h.bus.CustomName(round + 1).empty());
+	}
+}

@@ -209,6 +209,15 @@ namespace rff::f4se::papyrus
 					 d = std::format("{}/{} registered", ok, total);
 					 return total > 0 && ok == total;
 				 } },
+				{ "pollers", [](std::string& d) {
+					 if (!GetRuntime().GetConfig().debug.enablePollers) {
+						 d = "off ([Debug] bEnablePollers)";
+						 return true;
+					 }
+					 const auto n = PollCount();
+					 d = std::format("{} polls since the game loaded", n);
+					 return n > 0;
+				 } },
 				{ "papyrus VM", [](std::string& d) {
 					 auto* game = RE::GameVM::GetSingleton();
 					 const bool ok = game && game->GetVM();

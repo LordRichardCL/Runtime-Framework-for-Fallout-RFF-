@@ -146,7 +146,7 @@ The in-game data showed what actually costs VM time on a big modlist: not event 
 
 **Across sessions (0.13.0).** Flagged scripts are saved to `RuntimeFramework_Known.json` (`bRunawayRememberAcrossSessions`, default on) and loaded at the next start, so the first burst of a new session is caught on its first second too. Entries expire after `iRunawayRememberDays` (30). Delete the file to forget them. The report lists remembered scripts that haven't errored yet. The file format, the analysis file and the offline replay tool are in [ANALYSIS.md](ANALYSIS.md).
 
-**A/B totals over sessions (0.14.0).** The Alternate comparison is added up across sessions, since one session has too few hits (about 20 per mode in the tenth). The report's `A/B over N sessions` line gives errors per hit for both modes and a verdict once there's enough data. A session starts with whichever mode is behind. Changing a throttle threshold starts the totals over.
+**A/B totals over sessions (0.14.0).** The Alternate comparison is added up across sessions, since one session has too few hits (about 20 per mode in the tenth). The report's `A/B over N sessions` line gives errors per hit for both modes and a verdict once there's enough data. A session starts with whichever mode is behind. Changing a throttle threshold starts the totals over. So does updating to 0.15.0, which counts special hits too: they always pass, but their errors were counted without them, so errors per hit came out too high.
 
 ## Known error loops (`sIgnoreErrorScripts`)
 

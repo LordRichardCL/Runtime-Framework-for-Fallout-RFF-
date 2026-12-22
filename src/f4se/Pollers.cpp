@@ -52,7 +52,13 @@ namespace rff::f4se
 		FormID g_lastWeather = 0;
 		FormID g_lastLocation = 0;
 		TaskId g_pollTask = 0;
-		std::atomic<bool> g_pollQueued{ false };
+		// Saves load on another thread (in-game logs), so the per-save state below is
+		// only cleared here on the main thread, and nothing is sampled in between.
+		std::atomic<bool> g_paused{ true };         // until a game is running
+		std::atomic<bool> g_clearSampled{ false };  // forget combat, weather, location
+		std::atomic<std::uint32_t> g_polls{ 0 };    // since the last resume (self-test)
+		std::uint32_t g_combatSkips = 0;            // main thread only
+		constexpr std::uint32_t kIdleCombatEvery = 5;  // no one listening: cache only, every 500 ms
 
 		void Publish(EventType type, FormID source, FormID target, FormID object, float value, std::int32_t count = 0)
 		{
@@ -121,11 +127,29 @@ namespace rff::f4se
 
 		void PollMainThread()
 		{
-			g_pollQueued = false;
+			if (g_paused.load()) {
+				return;
+			}
 			auto& rt = GetRuntime();
+			g_polls.fetch_add(1, std::memory_order_relaxed);
+			if (g_clearSampled.exchange(false)) {
+				g_combat.clear();
+				g_lastWeather = 0;
+				g_lastLocation = 0;
+				g_combatSkips = 0;
+			}
 
-			// Combat feeds RFF:Cache even without direct subscribers, so it always runs.
-			PollCombat();
+			// Combat feeds RFF:Cache even without direct subscribers, so it always runs,
+			// but less often then. Not during a loading screen: actors come and go.
+			const bool listening = rt.Events().HasSubscribers(EventType::EnterCombat) || rt.Events().HasSubscribers(EventType::LeaveCombat) ||
+			                       rt.Rules().HasTrigger(EventType::EnterCombat) || rt.Rules().HasTrigger(EventType::LeaveCombat);
+			if (listening || g_combatSkips++ % kIdleCombatEvery == 0) {
+				const RE::BSFixedString loadingMenu("LoadingMenu");
+				auto* ui = RE::UI::GetSingleton();
+				if (!ui || !ui->GetMenuOpen(loadingMenu)) {
+					PollCombat();
+				}
+			}
 
 			if (rt.Events().HasSubscribers(EventType::WeatherChange) || rt.Rules().HasTrigger(EventType::WeatherChange)) {
 				if (auto* sky = compat::GetSky()) {
@@ -200,8 +224,8 @@ namespace rff::f4se
 		auto& rt = GetRuntime();
 		g_pollTask = rt.Tasks().SchedulePeriodic(kPollInterval, [&rt](TaskContext&) {
 			// Never queue more than one poll; if the main thread is slow we just sample less often.
-			if (!g_pollQueued.exchange(true)) {
-				rt.RunOnMainThread(PollMainThread);
+			if (!g_paused.load(std::memory_order_relaxed)) {
+				rt.RunOnMainThreadOnce(&g_polls, PollMainThread);
 			}
 		}, TaskPriority::Low);
 	}
@@ -214,16 +238,24 @@ namespace rff::f4se
 		g_pollTask = 0;
 	}
 
+	void PausePollers() { g_paused = true; }
+
 	void ResetPollers()
 	{
+		g_clearSampled = true;
 		std::lock_guard lock(g_mutex);
 		g_avWatches.clear();
 		g_globalWatches.clear();
 		g_questWatches.clear();
-		g_combat.clear();
-		g_lastWeather = 0;
-		g_lastLocation = 0;
 	}
+
+	void ResumePollers()
+	{
+		g_polls = 0;
+		g_paused = false;
+	}
+
+	std::uint32_t PollCount() { return g_polls.load(std::memory_order_relaxed); }
 
 	bool WatchActorValue(FormID actor, FormID av, float threshold)
 	{

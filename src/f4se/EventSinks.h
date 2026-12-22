@@ -13,7 +13,10 @@ namespace rff::f4se
 	// weather, location, watched actor values / globals / quests). See Pollers.cpp.
 	void StartPollers();
 	void StopPollers();
-	void ResetPollers();  // new game / load
+	void PausePollers();         // a save is about to load
+	void ResetPollers();         // new game / load: forget per-save state
+	void ResumePollers();        // the game is running
+	std::uint32_t PollCount();   // polls since the last resume (for the self-test)
 
 	// Watch lists used by RFF:Runtime.WatchActorValue / WatchGlobal.
 	bool WatchActorValue(std::uint32_t actor, std::uint32_t avForm, float threshold);

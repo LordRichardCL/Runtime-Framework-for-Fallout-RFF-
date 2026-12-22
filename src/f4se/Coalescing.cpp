@@ -52,10 +52,24 @@ namespace rff::f4se
 			if (!sink) {
 				return false;
 			}
+			// Other plugins' sinks are in this list too. One built without RTTI has
+			// arbitrary bytes before its vtable, so only look at vtables (and locators)
+			// inside Fallout4.exe itself, where the engine's handler lives.
+			const auto base = REL::Module::get().base();
+			const auto* dos = reinterpret_cast<const REX::W32::IMAGE_DOS_HEADER*>(base);
+			const auto* nt = reinterpret_cast<const REX::W32::IMAGE_NT_HEADERS64*>(base + dos->lfanew);
+			const auto end = base + nt->optionalHeader.imageSize;
+			const auto inGame = [base, end](const void* p, std::size_t size) {
+				const auto a = reinterpret_cast<std::uintptr_t>(p);
+				return a >= base && a < end && size <= end - a;
+			};
 			// MSVC RTTI: the complete object locator sits just before the vtable.
 			auto** vtbl = *reinterpret_cast<void***>(sink);
+			if (!inGame(vtbl - 1, sizeof(void*))) {
+				return false;
+			}
 			const auto* col = static_cast<const RE::RTTI::CompleteObjectLocator*>(vtbl[-1]);
-			if (!col) {
+			if (!inGame(col, sizeof(*col))) {
 				return false;
 			}
 			const REL::Relocation<std::uintptr_t> expected{ RE::RTTI::GameScript__CombatEventHandler };
@@ -130,12 +144,13 @@ namespace rff::f4se
 				try {
 					if (HasRuntime() && handler) {
 						auto& gate = Traits::Gate();
+						auto& rt = GetRuntime();
+						const auto now = Clock::now();
+						const bool deliverable = Traits::Deliverable(*handler, e);
 						if (Traits::Special(e)) {
-							gate.Bypass();
+							gate.Bypass(deliverable);
+							(void)rt.Throttle().Admit(Traits::kGated, Traits::Target(e), deliverable, now, true);  // counted, never held back
 						} else {
-							auto& rt = GetRuntime();
-							const auto now = Clock::now();
-							const bool deliverable = Traits::Deliverable(*handler, e);
 							if (!gate.Admit(Traits::Target(e), Traits::Middle(e), Traits::Actor(e), deliverable, now, rt.VMUnderLoad())) {
 								return Control::kContinue;  // coalesced repeat: other sinks still run
 							}

@@ -158,7 +158,8 @@ namespace rff
 		if (cur.GetKind() == Value::Kind::Float || delta.GetKind() == Value::Kind::Float) {
 			next = Value(cur.AsFloat() + delta.AsFloat());
 		} else {
-			next = Value(cur.AsInt() + delta.AsInt());
+			// Wraps around like Papyrus does; signed overflow is undefined in C++.
+			next = Value(static_cast<std::int32_t>(static_cast<std::uint32_t>(cur.AsInt()) + static_cast<std::uint32_t>(delta.AsInt())));
 		}
 		c->map.insert_or_assign(std::string(key), next);
 		return next;

@@ -73,7 +73,7 @@ namespace rff
 		// `underLoad` = the VM is Elevated or Critical (only matters with onlyUnderLoad).
 		bool Admit(FormID target, FormID effect, FormID caster, bool deliverable, TimePoint now, bool underLoad = true);
 		// Counts an event that must always be delivered (e.g. a power or sneak attack hit).
-		void Bypass() noexcept;
+		void Bypass(bool deliverable = true) noexcept;
 
 		[[nodiscard]] CoalescingStats Stats() const;
 		[[nodiscard]] CoalesceMode Mode() const noexcept { return _cfg.mode; }

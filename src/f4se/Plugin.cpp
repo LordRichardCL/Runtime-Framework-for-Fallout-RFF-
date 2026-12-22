@@ -19,7 +19,10 @@ namespace rff::f4se
 {
 	namespace
 	{
-		std::unique_ptr<Runtime> g_runtime;
+		// Never destroyed, on purpose: when the game exits, Windows has already ended the
+		// worker threads by the time static destructors run, and joining them or taking
+		// a lock one of them held could hang the exit. Files are written as we go.
+		Runtime* g_runtime = nullptr;
 		TaskScheduler g_scheduler;
 		PapyrusSink g_sink;
 		FormResolver g_forms;
@@ -128,11 +131,21 @@ namespace rff::f4se
 			log::info("Runtime Framework ready: {} worker threads, {} rules", g_runtime->Tasks().WorkerCount(), g_runtime->Rules().Count());
 		}
 
-		void OnMessage(F4SE::MessagingInterface::Message* msg)
+		// An exception must never unwind into F4SE or the engine: that ends the game.
+		template <class Fn>
+		void Guarded(const char* what, Fn&& fn)
 		{
-			if (!msg) {
-				return;
+			try {
+				fn();
+			} catch (const std::exception& ex) {
+				log::error("{} threw: {}", what, ex.what());
+			} catch (...) {
+				log::error("{} threw a non-standard exception", what);
 			}
+		}
+
+		void HandleMessage(F4SE::MessagingInterface::Message* msg)
+		{
 			switch (msg->type) {
 			case F4SE::MessagingInterface::kPostPostLoad:
 				{
@@ -147,11 +160,15 @@ namespace rff::f4se
 					OnGameDataReady();
 				}
 				break;
+			case F4SE::MessagingInterface::kPreLoadGame:
+				PausePollers();
+				break;
 			case F4SE::MessagingInterface::kNewGame:
 				if (g_runtime) {
 					OnGameDataReady();  // in case data-ready was missed (defensive)
 					g_runtime->OnNewGame();
 					ResetPollers();
+					ResumePollers();
 					NotifyLoaded();
 					MaybeScheduleSelfTest();
 				}
@@ -159,6 +176,7 @@ namespace rff::f4se
 			case F4SE::MessagingInterface::kPostLoadGame:
 				if (g_runtime) {
 					g_runtime->OnPostLoadGame();
+					ResumePollers();
 					NotifyLoaded();
 					MaybeScheduleSelfTest();
 				}
@@ -168,18 +186,28 @@ namespace rff::f4se
 			}
 		}
 
+		void OnMessage(F4SE::MessagingInterface::Message* msg)
+		{
+			if (msg) {
+				Guarded("Lifecycle message", [msg] { HandleMessage(msg); });
+			}
+		}
+
+		void OnSaveGuarded(const F4SE::SerializationInterface* s) { Guarded("Serialization: save", [s] { OnSave(s); }); }
+		void OnLoadGuarded(const F4SE::SerializationInterface* s) { Guarded("Serialization: load", [s] { OnLoad(s); }); }
+		void OnRevertGuarded(const F4SE::SerializationInterface* s) { Guarded("Serialization: revert", [s] { OnRevert(s); }); }
+
 		void InitLogging()
 		{
 			auto dir = F4SE::log::log_directory();
 			if (dir) {
-				const auto path = (*dir / "RuntimeFramework.log").string();
-				log::OpenFile(path);
+				log::OpenFile(*dir / "RuntimeFramework.log");
 			}
 		}
 	}
 
 	Runtime& GetRuntime() { return *g_runtime; }
-	bool HasRuntime() { return static_cast<bool>(g_runtime); }
+	bool HasRuntime() { return g_runtime != nullptr; }
 
 	bool Load(const F4SE::LoadInterface* f4se)
 	{
@@ -218,7 +246,7 @@ namespace rff::f4se
 			config.stabilization.runawayThrottle, config.stabilization.runawayErrorsPerSecond, config.stabilization.runawaySustainSeconds,
 			config.stabilization.runawayTargetRate, config.stabilization.runawayReflagKnown, config.stabilization.runawayRememberAcrossSessions,
 			config.stabilization.runawayRememberDays, config.stabilization.runawayExcludeScripts, config.stabilization.writeAnalysisFile, config.stabilization.ignoreErrorScripts);
-		g_runtime = std::make_unique<Runtime>(std::move(config));
+		g_runtime = new Runtime(std::move(config));
 		if (auto dir = F4SE::log::log_directory()) {
 			g_runtime->SetOutputDirectory(*dir);  // RuntimeFramework_Analysis.json, RuntimeFramework_Known.json
 		}
@@ -230,7 +258,7 @@ namespace rff::f4se
 		services.world = &g_world;
 		services.vmTuning = &g_vmTuning;
 		g_runtime->Initialize(services);
-		SetApiRuntime(g_runtime.get());
+		SetApiRuntime(g_runtime);
 
 		auto* papyrus = F4SE::GetPapyrusInterface();
 		if (!papyrus || !papyrus->Register(papyrus::Bind)) {
@@ -240,9 +268,9 @@ namespace rff::f4se
 
 		if (auto* ser = F4SE::GetSerializationInterface()) {
 			ser->SetUniqueID(kSerializationID);
-			ser->SetSaveCallback(OnSave);
-			ser->SetLoadCallback(OnLoad);
-			ser->SetRevertCallback(OnRevert);
+			ser->SetSaveCallback(OnSaveGuarded);
+			ser->SetLoadCallback(OnLoadGuarded);
+			ser->SetRevertCallback(OnRevertGuarded);
 		} else {
 			log::error("Load: serialization interface unavailable; registrations and data will not persist");
 		}
@@ -293,5 +321,12 @@ F4SE_EXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a_f4se, F4
 
 F4SE_EXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f4se)
 {
-	return rff::f4se::Load(a_f4se);
+	try {
+		return rff::f4se::Load(a_f4se);
+	} catch (const std::exception& ex) {
+		rff::log::error("Load: {}; Runtime Framework is disabled for this session", ex.what());
+		rff::log::Flush();
+	} catch (...) {
+	}
+	return false;
 }

@@ -151,3 +151,22 @@ TEST_CASE("Binary serialization round trip with form remapping")
 	CHECK(r.Val(e, &lost) && e.IsNone() && lost);
 	CHECK(!r.U32(u));  // past the end
 }
+
+TEST_CASE("JSON: surrogate pairs decode; half a pair becomes U+FFFD, not broken UTF-8")
+{
+	json::Value v;
+	json::ParseError err;
+	CHECK(json::Parse(R"(["\uD83D\uDE00", "\uD83Dx", "\uDE00", "\uD83D\u0041"])", v, err));
+	CHECK_EQ(v.AsArray()[0].AsString(), std::string("\xF0\x9F\x98\x80"));
+	CHECK_EQ(v.AsArray()[1].AsString(), std::string("\xEF\xBF\xBD" "x"));
+	CHECK_EQ(v.AsArray()[2].AsString(), std::string("\xEF\xBF\xBD"));
+	CHECK_EQ(v.AsArray()[3].AsString(), std::string("\xEF\xBF\xBD" "A"));
+}
+
+TEST_CASE("Value: out-of-range floats clamp to int, NaN gives the default")
+{
+	CHECK_EQ(Value(3e9f).AsInt(), std::numeric_limits<std::int32_t>::max());
+	CHECK_EQ(Value(-3e9f).AsInt(), std::numeric_limits<std::int32_t>::min());
+	CHECK_EQ(Value(-7.9f).AsInt(), -7);
+	CHECK_EQ(Value(std::numeric_limits<float>::quiet_NaN()).AsInt(5), 5);
+}

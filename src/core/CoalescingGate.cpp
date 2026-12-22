@@ -100,13 +100,16 @@ namespace rff
 		return true;
 	}
 
-	void CoalescingGate::Bypass() noexcept
+	void CoalescingGate::Bypass(bool deliverable) noexcept
 	{
 		if (_cfg.mode == CoalesceMode::Off) {
 			return;
 		}
 		std::lock_guard lock(_mutex);
 		++_stats.seen;
+		if (!deliverable) {
+			return;  // no script is registered: nothing reaches Papyrus
+		}
 		++_stats.deliverable;
 		++_stats.passed;
 		++_stats.bypassed;

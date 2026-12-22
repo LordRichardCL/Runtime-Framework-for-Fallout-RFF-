@@ -167,9 +167,11 @@ namespace rff
 		s.level = next;
 	}
 
-	void PapyrusMonitor::OnLog(LogSeverity severity, std::string_view message, TimePoint now)
+	bool PapyrusMonitor::OnLog(LogSeverity severity, std::string_view message, TimePoint now, std::vector<std::pair<std::string, std::string>>* framesOut)
 	{
+		auto frames = ParseStackFrames(message);  // before the lock: other VM threads log too
 		std::lock_guard lock(_mutex);
+		bool newDump = false;
 		const bool isError = severity == LogSeverity::Error || severity == LogSeverity::Fatal;
 		++_stats.messages;
 
@@ -208,6 +210,7 @@ namespace rff
 			// the rest belong to it and keep the window open.
 			if (!(_inDump && now <= _dumpUntil)) {
 				++_stats.stackDumps;
+				newDump = true;
 				_stats.lastStackDump = now;
 				_stats.lastDumpMessage = std::string(FirstLine(message).substr(0, 200));
 				_activity = true;
@@ -226,9 +229,8 @@ namespace rff
 			++_stats.warnings;
 		}
 
-		const auto frames = ParseStackFrames(message);
 		if (frames.empty()) {
-			return;
+			return newDump;
 		}
 		// Innermost frame is the script that hit the error; during a dump every
 		// frame is a stack that was suspended.
@@ -261,6 +263,10 @@ namespace rff
 			i.lastSeen = now;
 		}
 		EvictIfNeeded();
+		if (framesOut) {
+			*framesOut = std::move(frames);
+		}
+		return newDump;
 	}
 
 	VMStatsSnapshot PapyrusMonitor::Stats() const

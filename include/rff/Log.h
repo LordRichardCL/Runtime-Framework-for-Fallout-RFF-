@@ -3,6 +3,7 @@
 // "My Games/Fallout4/F4SE/RuntimeFramework.log"; tests capture it in memory.
 
 #include <atomic>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <string>
@@ -27,7 +28,8 @@ namespace rff::log
 	[[nodiscard]] Level ParseLevel(std::string_view s, Level def = Level::Info) noexcept;
 
 	// Opens (truncates) a log file. Returns false if the file could not be opened.
-	bool OpenFile(const std::string& path);
+	// A path, not a string: a user name outside the ANSI code page can't be converted.
+	bool OpenFile(const std::filesystem::path& path);
 	void SetSink(Sink sink);  // replaces the file sink (used by tests)
 	void Write(Level level, std::string_view message);
 	void Flush();

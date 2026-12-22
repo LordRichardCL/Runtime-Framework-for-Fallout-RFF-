@@ -16,6 +16,7 @@
 
 #include <array>
 #include <atomic>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -137,6 +138,20 @@ namespace rff
 			Invalid
 		};
 
+		// While one is open, added and removed rules only take effect when it closes:
+		// indexing once per rule makes loading thousands of rules slow.
+		class Batch
+		{
+		public:
+			explicit Batch(RuleEngine& engine);
+			~Batch();
+			Batch(const Batch&) = delete;
+			Batch& operator=(const Batch&) = delete;
+
+		private:
+			RuleEngine& _engine;
+		};
+
 		AddResult Add(Rule rule);
 		bool Remove(std::string_view id);
 		std::size_t RemoveByOrigin(std::string_view origin);
@@ -169,7 +184,7 @@ namespace rff
 			std::array<std::vector<RulePtr>, kEventTypeCount> byTrigger;
 		};
 
-		void Rebuild();  // caller holds _mutex
+		void Rebuild();  // caller holds _mutex; put off while a Batch is open
 		[[nodiscard]] std::shared_ptr<const Index> Snapshot() const;
 		static std::vector<RulePtr> Match(const std::vector<RulePtr>& rules, const FactSet& facts, std::mt19937& rng);
 
@@ -179,6 +194,8 @@ namespace rff
 		std::array<std::atomic<bool>, kEventTypeCount> _hasTrigger{};
 		std::uint64_t _registrations{ 0 };
 		std::uint64_t _overrides{ 0 };
+		int _batches{ 0 };      // open Batch objects
+		bool _stale{ false };   // changed while a Batch was open
 	};
 
 	// ----------------------------------------------------------------- loading
@@ -204,8 +221,8 @@ namespace rff
 		// `origin` is used for diagnostics and RemoveByOrigin (hot reload).
 		RuleLoadReport LoadJson(std::string_view text, std::string_view origin, std::string_view defaultPlugin = {});
 		RuleLoadReport LoadCsv(std::string_view text, std::string_view origin, std::string_view defaultPlugin = {});
-		RuleLoadReport LoadFile(const std::string& path);
-		RuleLoadReport LoadDirectory(const std::string& dir);  // *.json and *.csv, sorted by name
+		RuleLoadReport LoadFile(const std::filesystem::path& path);
+		RuleLoadReport LoadDirectory(const std::filesystem::path& dir);  // *.json and *.csv, sorted by name
 
 		// Value parsing shared with Papyrus/C API: "Plugin.esp|0x800", "@EditorID",
 		// numbers, true/false, quoted strings. Returns nullopt for unresolved forms.

@@ -641,3 +641,19 @@ TEST_CASE("Throttle: the Alternate A/B adds up over sessions and gives a verdict
 	// A file from 0.13.0 has no totals.
 	CHECK(ABTotalsFromJson(R"({"schema":1,"known":[]})").Empty());
 }
+
+TEST_CASE("Throttle: special hits always pass, and count as hits in errors per hit")
+{
+	RunawayThrottleConfig c;
+	c.mode = CoalesceMode::Enforce;
+	auto r = RunawayThrottle(c);
+	auto t = Clock::now();
+	Loop(r, "A", 20, 10, t);
+	t += 11s;
+	for (int i = 0; i < 10; ++i) {
+		CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t, true));
+	}
+	// They used none of the target's allowance: normal hits still get theirs.
+	CHECK(r.Admit(GatedEvent::Hit, 0xA1, true, t));
+	CHECK(r.Report().find("errors per hit (11 hits, 0 held back)") != std::string::npos);
+}

@@ -169,7 +169,9 @@ namespace rff
 		// From a parsed Papyrus error whose stack contains the handler frame.
 		void OnHandlerError(std::string_view script, GatedEvent event, TimePoint now);
 		// Must the event be delivered? Only ever false in Enforce mode.
-		bool Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now);
+		// special: power, sneak, blocked... hits are never held back, but they reach the
+		// same handlers and cause the same errors, so they count in "errors per hit".
+		bool Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now, bool special = false);
 		void Tick(TimePoint now);  // expires flags when errors stop arriving
 
 		[[nodiscard]] CoalesceMode Mode() const noexcept { return _mode.load(std::memory_order_relaxed); }

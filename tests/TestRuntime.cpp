@@ -478,3 +478,96 @@ bShowLastEvent = false
 	const auto d = Config::FromIni(IniDocument::Parse(""));
 	CHECK(d.debug.enableEventSinks && d.debug.enablePollers && d.debug.enablePapyrusDelivery && d.debug.traceEvents.empty());
 }
+
+TEST_CASE("Runtime: a keyed main-thread job is queued once, and again after a revert drops it (pollers)")
+{
+	Harness h;
+	static const int key = 0;
+	std::atomic<int> ran{ 0 };
+	const auto poll = [&ran] { ++ran; };
+	CHECK(h.runtime.RunOnMainThreadOnce(&key, poll));
+	CHECK(!h.runtime.RunOnMainThreadOnce(&key, poll));  // still waiting
+	h.runtime.OnRevert();                               // loading a save clears the queue
+	h.sched.RunFrame();
+	CHECK_EQ(ran.load(), 0);
+	CHECK(h.runtime.RunOnMainThreadOnce(&key, poll));  // stuck for the session before 0.15.0
+	CHECK(h.Until([&] { return ran.load() == 1; }));
+	CHECK(h.runtime.RunOnMainThreadOnce(&key, poll));
+	CHECK(h.Until([&] { return ran.load() == 2; }));
+}
+
+TEST_CASE("Runtime: a main-thread job that throws doesn't stop the ones after it")
+{
+	Harness h;
+	std::atomic<bool> after{ false };
+	h.runtime.RunOnMainThread([] { throw std::runtime_error("x"); });
+	h.runtime.RunOnMainThread([] { throw 1; });
+	h.runtime.RunOnMainThread([&] { after = true; });
+	CHECK(h.Until([&] { return after.load(); }));
+}
+
+TEST_CASE("Runtime: a stack dump is reported once however many threads log it")
+{
+	std::atomic<int> dumps{ 0 };
+	auto c = Harness::MakeConfig();
+	c.stabilization.enableMonitor = true;
+	Harness h(c);
+	log::SetSink([&](log::Level, std::string_view msg) {
+		if (msg.find("Papyrus stack dump detected") != std::string_view::npos) {
+			++dumps;
+		}
+	});
+	std::vector<std::thread> threads;
+	for (int i = 0; i < 8; ++i) {
+		threads.emplace_back([&] {
+			for (int k = 0; k < 50; ++k) {
+				h.runtime.OnVMLog(LogSeverity::Warning, "Count of running stacks is over our warning threshold, dumping stacks:");
+			}
+		});
+	}
+	for (auto& t : threads) {
+		t.join();
+	}
+	log::SetSink([](log::Level, std::string_view) {});
+	CHECK_EQ(dumps.load(), 1);
+}
+
+TEST_CASE("Runtime: a one-shot timer restarted as it fires can still be cancelled")
+{
+	Harness h;
+	const Receiver r{ 7, 1 };
+	int lost = 0;
+	for (int round = 0; round < 40; ++round) {
+		// 300 timers come due together (10 ms is the shortest delay), then all are
+		// restarted while the workers are busy firing them.
+		for (int id = 0; id < 300; ++id) {
+			h.runtime.StartTimer(r, 0.01f, id, false);
+		}
+		std::this_thread::sleep_for(std::chrono::microseconds(9700));
+		for (int id = 0; id < 300; ++id) {
+			h.runtime.StartTimer(r, 30.0f, id, false);
+		}
+		std::this_thread::sleep_for(2ms);
+		for (int id = 0; id < 300; ++id) {
+			lost += h.runtime.CancelTimer(r, id) ? 0 : 1;
+		}
+	}
+	CHECK_EQ(lost, 0);
+}
+
+TEST_CASE("Config: BOM, empty values, report interval and typos in modes")
+{
+	std::vector<std::string> warnings;
+	log::SetSink([&](log::Level l, std::string_view msg) {
+		if (l == log::Level::Warn) {
+			warnings.emplace_back(msg);
+		}
+	});
+	const auto c = Config::FromIni(IniDocument::Parse("\xEF\xBB\xBF[Stabilization]\nbEnablePapyrusMonitor = treu\niReportIntervalSeconds = 5\n"
+													  "sRunawayThrottle = Alternat\nsHitCoalescing = DryRun\nsRunawayExcludeScripts = ; none\n"));
+	log::SetSink([](log::Level, std::string_view) {});
+	CHECK_EQ(c.stabilization.reportIntervalSeconds, 10u);  // the section after a BOM is read; 1-9 used to mean never
+	CHECK(c.stabilization.runawayExcludeScripts.empty());
+	CHECK_EQ(warnings.size(), 2u);
+	CHECK(warnings.size() == 2 && warnings[0].find("treu") != std::string::npos && warnings[1].find("Alternat") != std::string::npos);
+}

@@ -87,7 +87,9 @@ namespace rff
 		void OnStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects,
 			TimePoint now);
 		// From the VM's LogEvent. `message` may span several lines (error + stack).
-		void OnLog(LogSeverity severity, std::string_view message, TimePoint now);
+		// True if this message started a new stack dump. frames (optional) receives the
+		// parsed stack, so callers don't parse the message a second time.
+		bool OnLog(LogSeverity severity, std::string_view message, TimePoint now, std::vector<std::pair<std::string, std::string>>* frames = nullptr);
 
 		[[nodiscard]] VMStatsSnapshot Stats() const;
 		[[nodiscard]] LoadLevel Level() const noexcept;

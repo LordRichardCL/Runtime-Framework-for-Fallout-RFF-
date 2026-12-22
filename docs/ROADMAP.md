@@ -2,7 +2,7 @@
 
 ## Done
 
-- **Core runtime** (engine-agnostic; 126 unit tests; clean under ASan, UBSan and TSan):
+- **Core runtime** (engine-agnostic; 137 unit tests; clean under ASan, UBSan and TSan):
   - event bus, task manager, data store, caches, rule engine (JSON + CSV), safety net, persistence, C API;
   - in-game self-test logic.
 - **F4SE adapter** on [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4), pinned as a submodule:
@@ -16,6 +16,10 @@
   - every relocated engine call has an address for both runtimes (OG-only ones are wrapped in `Compat.h`);
   - `rff_replay` runs a recorded `Papyrus.0.log` through the monitor and throttle ([ANALYSIS.md](ANALYSIS.md)).
 - **In game, ten test sessions on OG with a roughly 400-plugin Sim Settlements 2 load order:** the plugin loads, the self-test passes, and events reach Papyrus. Findings are in [STABILIZATION.md](STABILIZATION.md).
+- **Code review (0.15.0):**
+  - the pollers no longer stop for the session when a save loads while a poll is queued (before, `EnterCombat`, `LeaveCombat`, weather, location and watches could all go quiet). The self-test now checks them;
+  - only the game's own event handlers are inspected when the `OnHit` / `OnMagicEffectApply` proxies are installed, never another plugin's;
+  - errors per hit counts special hits; ini typos are logged; exceptions can't escape into the game; nothing is torn down while the game exits.
 - **Passive stabilization** ([STABILIZATION.md](STABILIZATION.md)):
   - phase 1, the Papyrus Health Monitor;
   - the phase 2 storm dry run;

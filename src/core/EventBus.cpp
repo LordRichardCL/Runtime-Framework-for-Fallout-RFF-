@@ -72,12 +72,20 @@ namespace rff
 		}
 		if (id == 0) {
 			std::unique_lock lock(_namesMutex);
-			if (_customNames.size() >= 4096) {
-				log::warn("EventBus: custom event name table full, rejecting '{}'", name);
-				return false;
+			// Another thread may have added it between the two locks.
+			for (std::uint32_t i = 1; i < _customNames.size() && id == 0; ++i) {
+				if (IEquals(_customNames[i], name)) {
+					id = i;
+				}
 			}
-			_customNames.emplace_back(name);
-			id = static_cast<std::uint32_t>(_customNames.size() - 1);
+			if (id == 0) {
+				if (_customNames.size() >= 4096) {
+					log::warn("EventBus: custom event name table full, rejecting '{}'", name);
+					return false;
+				}
+				_customNames.emplace_back(name);
+				id = static_cast<std::uint32_t>(_customNames.size() - 1);
+			}
 		}
 		e.type = EventType::Custom;
 		e.custom = id;

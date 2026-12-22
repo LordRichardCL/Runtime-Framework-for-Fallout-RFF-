@@ -85,6 +85,9 @@ namespace rff
 		void Pump();
 		// Queue work that must touch the game; runs on the next pump.
 		void RunOnMainThread(std::function<void()> fn);
+		// Same, unless a job with this key is still waiting (returns false then). For
+		// polling: a busy main thread gets one poll, not a pile of them.
+		bool RunOnMainThreadOnce(const void* key, std::function<void()> fn);
 
 		// --------------------------------------------------------- components
 		[[nodiscard]] const Config& GetConfig() const noexcept { return _config; }
@@ -221,7 +224,12 @@ namespace rff
 
 		// Main-thread job queue: work posted from VM/worker threads that must touch the game.
 		std::mutex _mainMutex;
-		std::vector<std::function<void()>> _mainJobs;
+		struct MainJob
+		{
+			const void* key{ nullptr };  // RunOnMainThreadOnce; nullptr = never merged
+			std::function<void()> fn;
+		};
+		std::vector<MainJob> _mainJobs;
 		std::atomic<bool> _mainWakePending{ false };
 		std::atomic<bool> _dumpReportPending{ false };
 		std::filesystem::path _outputDir;
@@ -253,6 +261,6 @@ namespace rff
 		std::uint64_t _traceSuppressed{ 0 };
 		TaskId _maintenanceTask{ 0 };
 		std::atomic<bool> _ready{ false };
-		bool _started{ false };
+		std::atomic<bool> _started{ false };
 	};
 }

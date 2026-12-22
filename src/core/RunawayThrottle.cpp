@@ -80,7 +80,7 @@ namespace rff
 
 	std::string RunawayThrottle::ABSettings() const
 	{
-		return std::format("{} errors/s over {} s, clear {:.0f} s, {:.2f}/s per target{}", _cfg.errorsPerSecond, WindowSeconds(), Secs(_cfg.clear),
+		return std::format("{} errors/s over {} s, clear {:.0f} s, {:.2f}/s per target{}, all hits", _cfg.errorsPerSecond, WindowSeconds(), Secs(_cfg.clear),
 			_cfg.perTargetPerSecond, _cfg.reflagKnown ? ", reflag known" : "");
 	}
 
@@ -492,7 +492,7 @@ namespace rff
 		return _activeCount[static_cast<std::size_t>(event)] > 0;
 	}
 
-	bool RunawayThrottle::Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now)
+	bool RunawayThrottle::Admit(GatedEvent event, FormID target, bool deliverable, TimePoint now, bool special)
 	{
 		if (Mode() == CoalesceMode::Off || !deliverable) {
 			return true;
@@ -510,6 +510,9 @@ namespace rff
 		++_stats.considered;
 		auto& byMode = _byMode[static_cast<std::size_t>(Mode())];
 		++byMode.hits;
+		if (special) {
+			return true;
+		}
 		if (_buckets.size() >= _cfg.maxTargets) {
 			_buckets.clear();  // only makes the throttle more permissive
 		}

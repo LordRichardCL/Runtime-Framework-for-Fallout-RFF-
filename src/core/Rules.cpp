@@ -1,6 +1,7 @@
 #include "rff/Rules.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -373,8 +374,27 @@ namespace rff
 		Rebuild();
 	}
 
+	RuleEngine::Batch::Batch(RuleEngine& engine) :
+		_engine(engine)
+	{
+		std::lock_guard lock(_engine._mutex);
+		++_engine._batches;
+	}
+
+	RuleEngine::Batch::~Batch()
+	{
+		std::lock_guard lock(_engine._mutex);
+		if (--_engine._batches == 0 && _engine._stale) {
+			_engine.Rebuild();
+		}
+	}
+
 	void RuleEngine::Rebuild()
 	{
+		_stale = _batches > 0;
+		if (_stale) {
+			return;
+		}
 		auto idx = std::make_shared<Index>();
 		for (const auto& [id, r] : _byId) {
 			if (r->disabled) {
@@ -572,7 +592,7 @@ namespace rff
 		if (s.size() > 1 && s.front() == '$') {
 			return Value(s);  // fact reference, resolved at execution time
 		}
-		if (auto i = ParseInt(s)) {
+		if (auto i = ParseInt(s); i && *i >= INT32_MIN && *i <= INT32_MAX) {
 			return Value(static_cast<std::int32_t>(*i));
 		}
 		if (auto f = ParseFloat(s)) {
@@ -589,7 +609,7 @@ namespace rff
 		case json::Value::Type::Number:
 			{
 				const double d = v.AsNumber();
-				if (d == static_cast<double>(static_cast<std::int32_t>(d))) {
+				if (d >= -2147483648.0 && d <= 2147483647.0 && d == static_cast<double>(static_cast<std::int32_t>(d))) {
 					return Value(static_cast<std::int32_t>(d));
 				}
 				return Value(d);
@@ -721,7 +741,7 @@ namespace rff
 		out.origin = std::string(origin);
 		out.plugin = obj.Has("plugin") ? obj["plugin"].AsString() : std::string(plugin);
 		out.domain = obj["domain"].AsString();
-		out.priority = static_cast<std::int32_t>(obj["priority"].AsNumber(0));
+		out.priority = static_cast<std::int32_t>(std::clamp(obj["priority"].AsNumber(0), -2147483648.0, 2147483647.0));
 		out.exclusive = obj["exclusive"].AsBool(false);
 		out.disabled = obj["disabled"].AsBool(false);
 		if (obj.Has("trigger")) {
@@ -827,6 +847,7 @@ namespace rff
 	RuleLoadReport RuleLoader::LoadJson(std::string_view text, std::string_view origin, std::string_view defaultPlugin)
 	{
 		RuleLoadReport report;
+		const RuleEngine::Batch batch(_engine);
 		json::Value doc;
 		json::ParseError perr;
 		if (!json::Parse(text, doc, perr)) {
@@ -1025,6 +1046,7 @@ namespace rff
 		// Header (required, case-insensitive, any order):
 		//   id, domain, trigger, priority, exclusive, plugin, when, then, disabled
 		RuleLoadReport report;
+		const RuleEngine::Batch batch(_engine);
 		auto lines = Split(text, '\n');
 		std::vector<std::string> header;
 		std::size_t lineNo = 0;
@@ -1055,7 +1077,7 @@ namespace rff
 			rule.domain = cell("domain");
 			rule.origin = std::string(origin);
 			rule.plugin = cell("plugin").empty() ? std::string(defaultPlugin) : cell("plugin");
-			rule.priority = static_cast<std::int32_t>(ParseInt(cell("priority")).value_or(0));
+			rule.priority = static_cast<std::int32_t>(std::clamp<std::int64_t>(ParseInt(cell("priority")).value_or(0), INT32_MIN, INT32_MAX));
 			rule.exclusive = ParseInt(cell("exclusive")).value_or(0) != 0 || IEquals(cell("exclusive"), "true");
 			rule.disabled = ParseInt(cell("disabled")).value_or(0) != 0 || IEquals(cell("disabled"), "true");
 			bool ok = !rule.id.empty();
@@ -1095,18 +1117,29 @@ namespace rff
 		return report;
 	}
 
-	RuleLoadReport RuleLoader::LoadFile(const std::string& path)
+	namespace
+	{
+		// path::string() throws on Windows for names outside the ANSI code page.
+		std::string Utf8(const std::filesystem::path& p)
+		{
+			const auto u = p.u8string();
+			return { u.begin(), u.end() };
+		}
+	}
+
+	RuleLoadReport RuleLoader::LoadFile(const std::filesystem::path& path)
 	{
 		RuleLoadReport report;
+		const RuleEngine::Batch batch(_engine);
 		std::ifstream f(path, std::ios::binary);
 		if (!f) {
-			report.errors.push_back(std::format("cannot open '{}'", path));
+			report.errors.push_back(std::format("cannot open '{}'", Utf8(path)));
 			return report;
 		}
 		std::stringstream ss;
 		ss << f.rdbuf();
-		const auto origin = std::filesystem::path(path).filename().string();
-		const auto ext = ToLower(std::filesystem::path(path).extension().string());
+		const auto origin = Utf8(path.filename());
+		const auto ext = ToLower(Utf8(path.extension()));
 		_engine.RemoveByOrigin(origin);  // hot reload replaces the file's previous rules
 		if (ext == ".csv") {
 			return LoadCsv(ss.str(), origin);
@@ -1114,25 +1147,31 @@ namespace rff
 		return LoadJson(ss.str(), origin);
 	}
 
-	RuleLoadReport RuleLoader::LoadDirectory(const std::string& dir)
+	RuleLoadReport RuleLoader::LoadDirectory(const std::filesystem::path& dir)
 	{
 		RuleLoadReport report;
+		const RuleEngine::Batch batch(_engine);  // many files: index them once
 		std::error_code ec;
 		if (!std::filesystem::is_directory(dir, ec)) {
-			log::info("Rules: directory '{}' not found, no file rules loaded", dir);
+			log::info("Rules: directory '{}' not found, no file rules loaded", Utf8(dir));
 			return report;
 		}
 		std::vector<std::filesystem::path> files;
-		for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-			const auto ext = ToLower(entry.path().extension().string());
-			if (entry.is_regular_file() && (ext == ".json" || ext == ".csv")) {
+		for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+			const auto& entry = *it;
+			const auto ext = ToLower(Utf8(entry.path().extension()));
+			std::error_code fileError;
+			if (entry.is_regular_file(fileError) && (ext == ".json" || ext == ".csv")) {
 				files.push_back(entry.path());
 			}
 		}
+		if (ec) {
+			log::warn("Rules: listing '{}' stopped early: {}", Utf8(dir), ec.message());
+		}
 		std::sort(files.begin(), files.end());
 		for (const auto& p : files) {
-			auto r = LoadFile(p.string());
-			log::info("Rules: {} -> {}", p.filename().string(), r.Summary());
+			auto r = LoadFile(p);
+			log::info("Rules: {} -> {}", Utf8(p.filename()), r.Summary());
 			for (const auto& e : r.errors) {
 				log::warn("Rules: {}", e);
 			}

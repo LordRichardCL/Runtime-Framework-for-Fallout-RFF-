@@ -266,12 +266,20 @@ namespace rff::json
 								return false;
 							}
 							if (cp >= 0xD800 && cp <= 0xDBFF && _t.substr(_p, 2) == "\\u") {
+								const auto next = _p;
 								_p += 2;
 								std::uint32_t lo;
 								if (!ParseHex4(lo)) {
 									return false;
 								}
-								cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+								if (lo >= 0xDC00 && lo <= 0xDFFF) {
+									cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+								} else {
+									_p = next;  // not a pair: read the second escape on its own
+								}
+							}
+							if (cp >= 0xD800 && cp <= 0xDFFF) {
+								cp = 0xFFFD;  // half a pair has no UTF-8 form
 							}
 							AppendUtf8(s, cp);
 							break;

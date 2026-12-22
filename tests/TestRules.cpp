@@ -235,3 +235,45 @@ TEST_CASE("Rules: shipped example rule files load cleanly, CSV patch tombstones 
 	CHECK(engine.HasTrigger(EventType::Death));
 	CHECK_EQ(engine.Count(), 3u);
 }
+
+TEST_CASE("Rules: a batch indexes once, when it closes; thousands of rules load quickly")
+{
+	RuleEngine e;
+	const auto rule = [](int i) {
+		Rule r;
+		r.id = "r" + std::to_string(i);
+		r.domain = "d";
+		return r;
+	};
+	{
+		const RuleEngine::Batch outer(e);
+		{
+			const RuleEngine::Batch inner(e);
+			e.Add(rule(0));
+		}
+		CHECK_EQ(e.Count(), 1u);
+		CHECK_EQ(e.Evaluate("d", FactSet{}).size(), 0u);  // outer still open
+		for (int i = 1; i < 5000; ++i) {
+			e.Add(rule(i));
+		}
+	}
+	CHECK_EQ(e.Evaluate("d", FactSet{}).size(), 5000u);
+	CHECK(e.Remove("r3"));
+	CHECK_EQ(e.Evaluate("d", FactSet{}).size(), 4999u);
+}
+
+TEST_CASE("Rules: numbers too big for an int are kept as floats or clamped")
+{
+	RuleEngine e;
+	RuleLoader loader(e, nullptr);
+	const auto rep = loader.LoadJson(R"([{ "id": "big", "domain": "d", "priority": 1e12,
+		"when": [ { "fact": "x", "op": ">", "value": 5000000000 } ], "then": [ { "action": "A" } ] }])", "t");
+	CHECK_EQ(rep.added, 1u);
+	const auto r = e.Find("big");
+	CHECK(r && r->priority == std::numeric_limits<std::int32_t>::max());
+	FactSet f;
+	f.Set("x", Value(100));
+	CHECK_EQ(e.Evaluate("d", f).size(), 0u);  // 5e9 must not wrap around to a small number
+	f.Set("x", Value(6e9f));
+	CHECK_EQ(e.Evaluate("d", f).size(), 1u);
+}

@@ -4,6 +4,7 @@
 #include <cctype>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <mutex>
@@ -54,7 +55,14 @@ namespace rff
 		case Kind::Int:
 			return std::get<std::int32_t>(_v);
 		case Kind::Float:
-			return static_cast<std::int32_t>(std::get<float>(_v));
+			{
+				// Out-of-range conversion is undefined: clamp (NaN = default).
+				const float f = std::get<float>(_v);
+				if (std::isnan(f)) {
+					return def;
+				}
+				return f >= 2147483648.0f ? INT32_MAX : f <= -2147483648.0f ? INT32_MIN : static_cast<std::int32_t>(f);
+			}
 		case Kind::Form:
 			return static_cast<std::int32_t>(std::get<FormRef>(_v).id);
 		case Kind::String:

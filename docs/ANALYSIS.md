@@ -20,7 +20,7 @@ The files carry `"schema": 1`. Fields are only added within a schema version. A 
     { "script": "followersscript", "event": "OnHit", "flags": 5, "lastFlagged": 1797889280 }
   ],
   "ab": {
-    "settings": "10 errors/s over 10 s, clear 30 s, 2.00/s per target, reflag known",
+    "settings": "10 errors/s over 10 s, clear 30 s, 2.00/s per target, reflag known, all hits",
     "sessions": 3,
     "dryRun":  { "episodes": 7, "errors": 1400, "flaggedSeconds": 310, "hits": 280, "heldBack": 190 },
     "enforce": { "episodes": 7, "errors": 420, "flaggedSeconds": 290, "hits": 270, "heldBack": 186 }
@@ -30,7 +30,7 @@ The files carry `"schema": 1`. Fields are only added within a schema version. A 
 
 At startup RFF loads this file and treats each script as already flagged once. With `bRunawayReflagKnown` on, the script then re-flags on the **first** second of its first burst in the new session, not after the 10 s window. Entries not flagged for `iRunawayRememberDays` (default 30) are dropped. **Delete the file to forget every script, and the A/B totals.** Excluding a script with `sRunawayExcludeScripts` still wins over this file.
 
-`ab` (0.14.0) holds the Alternate A/B totals over all sessions. Only sessions on `sRunawayThrottle = Alternate` add to it. If the thresholds in `settings` change, the old totals aren't comparable and are dropped. The numbers above are made up.
+`ab` (0.14.0) holds the Alternate A/B totals over all sessions. Only sessions on `sRunawayThrottle = Alternate` add to it. If the thresholds in `settings` change, the old totals aren't comparable and are dropped. Totals from 0.14.0 are dropped too: it left special hits (power, sneak, blocked...) out of `hits` but counted their errors. The numbers above are made up.
 
 The report and `abAllSessions.verdict` give a verdict once each mode has at least 100 hits and 5 episodes: `EnforceHelps` (at least 20% fewer errors per hit), `EnforceWorse` (at least 20% more) or `NoClearDifference`. Before that it's `NotEnoughData`. These limits are a rule of thumb, not a statistical test.
 

@@ -12,6 +12,9 @@ namespace rff
 	{
 		IniDocument doc;
 		std::string section;
+		if (text.starts_with("\xEF\xBB\xBF")) {
+			text.remove_prefix(3);  // UTF-8 BOM (Notepad): would hide a [Section] on the first line
+		}
 		for (auto rawLine : Split(text, '\n')) {
 			auto line = Trim(rawLine);
 			if (line.empty() || line.front() == ';' || line.front() == '#') {
@@ -29,7 +32,9 @@ namespace rff
 			auto key = ToLower(Trim(line.substr(0, eq)));
 			auto value = Trim(line.substr(eq + 1));
 			// Strip trailing inline comments ("value ; comment").
-			if (const auto c = value.find(" ;"); c != std::string_view::npos) {
+			if (value.starts_with(';')) {
+				value = {};  // "key = ; comment": empty, not the comment
+			} else if (const auto c = value.find(" ;"); c != std::string_view::npos) {
 				value = Trim(value.substr(0, c));
 			}
 			if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
@@ -109,11 +114,29 @@ namespace rff
 		if (s == "0" || s == "false" || s == "no" || s == "off") {
 			return false;
 		}
+		if (!s.empty()) {
+			log::warn("Config: [{}] {} = '{}' is not true or false, using {}", section, key, *v, def);
+		}
 		return def;
 	}
 
 	namespace
 	{
+		// A typo in a mode ("Enfroce") would otherwise silently mean the default.
+		void CheckChoice(std::string_view key, const std::string& value, std::initializer_list<std::string_view> choices, std::string_view used)
+		{
+			for (const auto c : choices) {
+				if (IEquals(value, c)) {
+					return;
+				}
+			}
+			std::string list;
+			for (const auto c : choices) {
+				list += std::string(list.empty() ? "" : ", ") + std::string(c);
+			}
+			log::warn("Config: [Stabilization] {} = '{}' is not one of {}; using {}", key, value, list, used);
+		}
+
 		template <class T>
 		T Clamped(std::int64_t v, std::int64_t lo, std::int64_t hi)
 		{
@@ -188,6 +211,9 @@ namespace rff
 		st.errorFloodPerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iErrorFloodPerSecond", st.errorFloodPerSecond), 1, 1000000);
 		st.feedBackpressure = ini.GetBool("Stabilization", "bFeedBackpressure", st.feedBackpressure);
 		st.reportIntervalSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iReportIntervalSeconds", st.reportIntervalSeconds), 0, 86400);
+		if (st.reportIntervalSeconds > 0) {
+			st.reportIntervalSeconds = std::max<std::uint32_t>(st.reportIntervalSeconds, 10);  // checked every 10 s; 1-9 used to mean never
+		}
 		st.stormDryRun = ini.GetBool("Stabilization", "bStormDryRun", st.stormDryRun);
 		st.stormThreshold = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iStormThreshold", st.stormThreshold), 2, 100000);
 		st.magicEffectCoalescing = std::string(Trim(ini.GetString("Stabilization", "sMagicEffectCoalescing", st.magicEffectCoalescing)));
@@ -212,6 +238,12 @@ namespace rff
 		st.runawayTargetRate = std::clamp(static_cast<float>(ini.GetFloat("Stabilization", "fRunawayTargetRate", st.runawayTargetRate)), 0.1f, 100.0f);
 		st.runawayExcludeScripts = std::string(Trim(ini.GetString("Stabilization", "sRunawayExcludeScripts", st.runawayExcludeScripts)));
 		st.maxLogParsePerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iMaxLogParsePerSecond", st.maxLogParsePerSecond), 1, 100000);
+
+		CheckChoice("sMagicEffectCoalescing", st.magicEffectCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
+		CheckChoice("sHitCoalescing", st.hitCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
+		CheckChoice("sBacklogRelief", st.backlogRelief, { "Off", "DryRun", "Enforce" }, "Off");
+		CheckChoice("sRunawayThrottle", st.runawayThrottle, { "Off", "DryRun", "Enforce", "Alternate" }, "Off");
+		CheckChoice("sCoalesceWhen", st.coalesceWhen, { "UnderLoad", "Always" }, "UnderLoad");
 
 		auto& r = c.rules;
 		r.directory = ini.GetString("Rules", "sDirectory", r.directory);

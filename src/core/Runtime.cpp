@@ -277,30 +277,40 @@ namespace rff
 
 	// ============================================================ main thread
 
-	void Runtime::RunOnMainThread(std::function<void()> fn)
+	void Runtime::RunOnMainThread(std::function<void()> fn) { RunOnMainThreadOnce(nullptr, std::move(fn)); }
+
+	bool Runtime::RunOnMainThreadOnce(const void* key, std::function<void()> fn)
 	{
 		{
 			std::lock_guard lock(_mainMutex);
-			_mainJobs.push_back(std::move(fn));
+			// Ask the queue itself, not a separate flag: OnRevert clears the queue, and
+			// a flag left set by a cleared job blocked the pollers for the whole session.
+			if (key && std::any_of(_mainJobs.begin(), _mainJobs.end(), [key](const MainJob& j) { return j.key == key; })) {
+				return false;
+			}
+			_mainJobs.push_back({ key, std::move(fn) });
 		}
 		if (_services.scheduler && !_mainWakePending.exchange(true)) {
 			_services.scheduler->Post([this] { Pump(); });
 		}
+		return true;
 	}
 
 	void Runtime::RunMainThreadJobs()
 	{
 		_mainWakePending.store(false);
-		std::vector<std::function<void()>> jobs;
+		std::vector<MainJob> jobs;
 		{
 			std::lock_guard lock(_mainMutex);
 			jobs.swap(_mainJobs);
 		}
 		for (auto& j : jobs) {
 			try {
-				j();
+				j.fn();
 			} catch (const std::exception& ex) {
 				log::error("Runtime: main-thread job threw: {}", ex.what());
+			} catch (...) {
+				log::error("Runtime: main-thread job threw a non-standard exception");
 			}
 		}
 	}
@@ -563,7 +573,7 @@ namespace rff
 				if (_throttle.RememberAB(ab)) {
 					log::info("Stabilization: A/B totals from {} earlier session(s) loaded", ab.sessions);
 				} else {
-					log::info("Stabilization: A/B totals from earlier sessions dropped: measured with other thresholds ({})", ab.settings);
+					log::info("Stabilization: A/B totals from earlier sessions dropped: measured with other thresholds or counted differently ({})", ab.settings);
 				}
 			}
 			_savedKnown = KnownRunawaysToJson(_throttle.Known(), _throttle.ABTotals());
@@ -645,19 +655,19 @@ namespace rff
 
 	void Runtime::OnVMLog(LogSeverity severity, std::string_view message)
 	{
-		const auto dumps = _monitor.Stats().stackDumps;
 		const auto now = Clock::now();
-		_monitor.OnLog(severity, message, now);
+		std::vector<std::pair<std::string, std::string>> frames;
+		const bool newDump = _monitor.OnLog(severity, message, now, &frames);
 		// Phase 2e: errors raised inside an OnHit / OnMagicEffectApply handler feed
 		// runaway detection, attributed to the handler's script.
-		if (_throttle.Mode() != CoalesceMode::Off && !message.empty() && (severity == LogSeverity::Error || severity == LogSeverity::Fatal)) {
+		if (_throttle.Mode() != CoalesceMode::Off && !frames.empty() && (severity == LogSeverity::Error || severity == LogSeverity::Fatal)) {
 			std::string script;
 			GatedEvent ev{};
-			if (RunawayThrottle::FindHandler(PapyrusMonitor::ParseStackFrames(message), script, ev)) {
+			if (RunawayThrottle::FindHandler(frames, script, ev)) {
 				_throttle.OnHandlerError(script, ev, now);
 			}
 		}
-		if (_monitor.Stats().stackDumps != dumps) {
+		if (newDump) {
 			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); full report follows in ~3 s",
 				_monitor.Stats().suspended);
 			// Give the VM time to log the dumped stacks, then write the full report.
@@ -709,11 +719,18 @@ namespace rff
 		}
 		seconds = std::max(seconds, 0.01f);
 		const auto delay = std::chrono::duration_cast<Duration>(std::chrono::duration<float>(seconds));
-		auto fire = [this, r, timerId, periodic](TaskContext&) {
+		auto fire = [this, r, timerId, periodic](TaskContext& ctx) {
 			if (!periodic) {
 				std::lock_guard lock(_timerMutex);
 				if (auto it = _timers.find(TimerKey(r)); it != _timers.end()) {
-					it->second.erase(timerId);
+					// Only its own entry: the script may have restarted this timer id just
+					// now, and erasing the new one would make it impossible to cancel.
+					if (auto t = it->second.find(timerId); t != it->second.end() && t->second == ctx.Id()) {
+						it->second.erase(t);
+						if (it->second.empty()) {
+							_timers.erase(it);
+						}
+					}
 				}
 			}
 			Delivery d;
@@ -744,6 +761,9 @@ namespace rff
 		}
 		_tasks->Cancel(t->second);
 		it->second.erase(t);
+		if (it->second.empty()) {
+			_timers.erase(it);
+		}
 		return true;
 	}
 

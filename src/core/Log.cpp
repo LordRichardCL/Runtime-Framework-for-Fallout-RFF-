@@ -61,7 +61,7 @@ namespace rff::log
 		return def;
 	}
 
-	bool OpenFile(const std::string& path)
+	bool OpenFile(const std::filesystem::path& path)
 	{
 		std::lock_guard lock(g_mutex);
 		g_file.close();
