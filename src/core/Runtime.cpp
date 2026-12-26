@@ -79,6 +79,19 @@ namespace rff
 		}
 		_magicGate = std::make_unique<CoalescingGate>(MagicGateConfig(false));
 		_hitGate = std::make_unique<CoalescingGate>(HitGateConfig(false));
+		{
+			const auto& st = _config.stabilization;
+			AnimationGateConfig g;
+			g.mode = ParseCoalesceMode(st.animationCoalescing, CoalesceMode::Off);
+			g.window = std::chrono::milliseconds(st.coalesceWindowMs);
+			g.onlyUnderLoad = !IEquals(Trim(st.coalesceWhen), "Always");
+			for (const auto part : Split(st.animationCoalesceExcludeEvents, ',')) {
+				if (const auto name = Trim(part); !name.empty()) {
+					g.excludedEvents.emplace_back(name);
+				}
+			}
+			_animationGate = std::make_unique<AnimationGate>(std::move(g));
+		}
 	}
 
 	bool Runtime::VMUnderLoad() const noexcept { return _monitor.Level() != LoadLevel::Normal; }
@@ -225,7 +238,8 @@ namespace rff
 		_hitGate = std::make_unique<CoalescingGate>(HitGateConfig(true));
 		{
 			const auto& st = _config.stabilization;
-			const bool anyGate = _magicGate->Mode() != CoalesceMode::Off || _hitGate->Mode() != CoalesceMode::Off;
+			const bool anyGate = _magicGate->Mode() != CoalesceMode::Off || _hitGate->Mode() != CoalesceMode::Off ||
+								 _animationGate->Mode() != CoalesceMode::Off;
 			if (anyGate && _magicGate->OnlyUnderLoad() && !st.enableMonitor) {
 				log::warn("Config: [Stabilization] sCoalesceWhen = UnderLoad needs bEnablePapyrusMonitor = true to know the VM load; "
 						  "without it coalescing never acts (DryRun still counts repeats)");
@@ -520,6 +534,9 @@ namespace rff
 		}
 		if (_hitGate->Mode() != CoalesceMode::Off) {
 			r += _hitGate->Report();
+		}
+		if (_animationGate->Mode() != CoalesceMode::Off) {
+			r += _animationGate->Report();
 		}
 		if (!_config.stabilization.enableMonitor) {
 			if (_throttle.Mode() != CoalesceMode::Off) {

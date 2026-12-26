@@ -115,12 +115,34 @@ OnMagicEffectApply coalescing (DryRun, 100 ms window): 2048465 applications, 121
 | Opt-outs | `sHitCoalesceExcludeSources` (weapons or spells) |
 | Unchanged | Damage, the hit itself and every other sink (including RFF's own `Hit` event) |
 
-**Load-aware coalescing (`sCoalesceWhen`).** This is the "only when the VM is stressed" part of the plan. It applies to both gates:
+**Load-aware coalescing (`sCoalesceWhen`).** This is the "only when the VM is stressed" part of the plan. It applies to all three gates:
 
 - `UnderLoad` (the default): a repeat is only skipped while the Papyrus monitor sees the VM as Elevated or Critical. While the VM keeps up, scripts get every event exactly as without RFF. Under load, the repeats are what gets cut first, before they become suspended stacks.
 - `Always`: every repeat is skipped, regardless of load.
 
 `UnderLoad` needs `bEnablePapyrusMonitor = true`; without the monitor the VM never counts as loaded, so nothing is skipped (RFF logs a warning). In DryRun the report shows what this setting *would* skip, how many repeats passed because the VM was Normal, and the per-second total of all repeats. The verdict judges that total, so it stays meaningful whatever the load was during the session.
+
+## Phase 2, part 3: OnAnimationEvent coalescing (0.20.0, opt-in, 1.10.163 only)
+
+Two of the four stack dumps we have in full were one quest script flooded with animation events: 324 waiting `WeaponFire` calls in one, 91 `initiateStart` and 40 `WeaponFire` in the other. A script object runs one call at a time, so each waits for the one before it. `sAnimationCoalescing = DryRun | Enforce` merges the repeats.
+
+| | OnAnimationEvent |
+|---|---|
+| Repeat | The same event name from the same actor within `iCoalesceWindowMs`, **with no other event a script listens to in between** |
+| Never merged | Events a script is paused on (`WaitForAnimationEvent`, `PlayAnimationAndWait`), and the engine's `GraphDeleting` |
+| Opt-outs | `sAnimationCoalesceExcludeEvents` (event names) |
+| Unchanged | The animation, the shot, and every other listener |
+
+**This one has a real cost, unlike the other two.** `OnHit` registrations end after one event, so a script never expected the repeats. Animation registrations stay active, so a skipped event is one the script never hears about. For a script that reacts to a state that's harmless, since the event it got just before was identical. A script that *counts* events, such as shots fired, can count too few. With `sCoalesceWhen = UnderLoad` that can only happen while the VM is backed up.
+
+**How it hooks in.** The game makes one listener per actor, so there's no single sink to wrap. RFF replaces one function pointer in that class's vtable, and only if it still points to the game's own function and that function matches what we expect. Otherwise nothing is installed, and the log says so.
+
+```
+OnAnimationEvent coalescing (DryRun, only under VM load, 100 ms window): 5210 events, 480 with a script listening, 420 repeats, 400 would be suppressed, 20 passed while the VM was Normal
+  WeaponFire on 0x00000014: 420 repeats
+```
+
+The numbers illustrate the format; they're not measured data.
 
 ## Phase 2d: backlog relief, the dump-prevention step (implemented, opt-in)
 

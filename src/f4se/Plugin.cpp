@@ -124,6 +124,7 @@ namespace rff::f4se
 			StartIndicator();
 			StartStabilization();
 			StartCoalescing();
+			StartAnimationCoalescing();
 
 			// Sanity checks: surface misconfiguration early and loudly in the log.
 			if (!F4SE::GetTaskInterface()) {

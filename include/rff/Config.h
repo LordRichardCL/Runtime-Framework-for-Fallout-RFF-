@@ -118,6 +118,9 @@ namespace rff
 			// Phase 2, part 2: OnHit coalescing. Off | DryRun | Enforce.
 			std::string hitCoalescing{ "Off" };
 			std::string hitCoalesceExcludeSources;    // weapons/spells (Plugin.esp|0xID) always delivered
+			// Phase 2, part 3: OnAnimationEvent coalescing. Off | DryRun | Enforce.
+			std::string animationCoalescing{ "Off" };
+			std::string animationCoalesceExcludeEvents;  // comma list of event names always delivered
 			// Always | UnderLoad: coalesce on every repeat, or only while the VM is Elevated/Critical.
 			std::string coalesceWhen{ "UnderLoad" };
 			// Scripts whose errors are known and accepted (comma list; a trailing * matches a prefix).

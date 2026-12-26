@@ -97,7 +97,7 @@ Handles and FormIDs are remapped on load, so load-order changes and removed plug
 
 ## Compatibility stance
 
-- No engine code is patched and no VM internals are hooked. Everything goes through public F4SE interfaces and CommonLibF4 types, so the plugin coexists with Buffout 4, PapyrusUtil-style libraries, MCM and anything else that does the same.
+- By default, no engine code is patched and no VM internals are hooked. The one exception is opt-in: `sAnimationCoalescing` replaces one vtable pointer (1.10.163 only, see [STABILIZATION.md](STABILIZATION.md)). Everything goes through public F4SE interfaces and CommonLibF4 types, so the plugin coexists with Buffout 4, PapyrusUtil-style libraries, MCM and anything else that does the same.
 - One DLL serves both the 1.10.163 runtime (the "OG" version that downgraders restore, loaded through `F4SEPlugin_Query`) and Next-Gen 1.10.984+ (loaded through `F4SEPlugin_Version`). [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4) resolves every engine address per runtime from the Address Library. The few upstream accessors that only carry an OG address are wrapped in `src/f4se/Compat.h`.
 - Combat-state changes and quest stages are sampled on the main thread (10×/s, a few microseconds) rather than taken from engine events. That library has no usable dual-runtime event source for them, and sampling needs no hooks.
 - Older hardware is respected: worker count scales down to one, all buffers are bounded, and the per-frame budget shrinks automatically when the main thread is struggling.

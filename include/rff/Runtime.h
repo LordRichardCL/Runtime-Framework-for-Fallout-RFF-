@@ -22,6 +22,7 @@
 #include "rff/BacklogCensus.h"
 #include "rff/BacklogRelief.h"
 #include "rff/RunawayThrottle.h"
+#include "rff/AnimationGate.h"
 #include "rff/CoalescingGate.h"
 #include "rff/Config.h"
 #include "rff/DataStore.h"
@@ -114,6 +115,7 @@ namespace rff
 		// exclusions are resolved in OnDataLoaded).
 		CoalescingGate& MagicEffectGate() noexcept { return *_magicGate; }
 		CoalescingGate& HitGate() noexcept { return *_hitGate; }
+		AnimationGate& AnimationEventGate() noexcept { return *_animationGate; }
 		// True while the Papyrus monitor sees the VM as Elevated or Critical.
 		[[nodiscard]] bool VMUnderLoad() const noexcept;
 		// Papyrus monitor + storm dry-run report ("" when stabilization is off).
@@ -222,6 +224,7 @@ namespace rff
 		std::atomic<std::int64_t> _budgetSampleSecond{ 0 };
 		std::unique_ptr<CoalescingGate> _magicGate;
 		std::unique_ptr<CoalescingGate> _hitGate;
+		std::unique_ptr<AnimationGate> _animationGate;
 		CoalescingGateConfig MagicGateConfig(bool resolveExclusions);
 		CoalescingGateConfig HitGateConfig(bool resolveExclusions);
 		std::vector<FormID> ResolveFormList(std::string_view list, std::string_view key);

@@ -223,6 +223,8 @@ namespace rff
 		st.coalesceExcludeEffects = std::string(Trim(ini.GetString("Stabilization", "sCoalesceExcludeEffects", st.coalesceExcludeEffects)));
 		st.hitCoalescing = std::string(Trim(ini.GetString("Stabilization", "sHitCoalescing", st.hitCoalescing)));
 		st.hitCoalesceExcludeSources = std::string(Trim(ini.GetString("Stabilization", "sHitCoalesceExcludeSources", st.hitCoalesceExcludeSources)));
+		st.animationCoalescing = std::string(Trim(ini.GetString("Stabilization", "sAnimationCoalescing", st.animationCoalescing)));
+		st.animationCoalesceExcludeEvents = std::string(Trim(ini.GetString("Stabilization", "sAnimationCoalesceExcludeEvents", st.animationCoalesceExcludeEvents)));
 		st.coalesceWhen = std::string(Trim(ini.GetString("Stabilization", "sCoalesceWhen", st.coalesceWhen)));
 		st.ignoreErrorScripts = std::string(Trim(ini.GetString("Stabilization", "sIgnoreErrorScripts", st.ignoreErrorScripts)));
 		st.backlogRelief = std::string(Trim(ini.GetString("Stabilization", "sBacklogRelief", st.backlogRelief)));
@@ -243,6 +245,7 @@ namespace rff
 
 		CheckChoice("sMagicEffectCoalescing", st.magicEffectCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
 		CheckChoice("sHitCoalescing", st.hitCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
+		CheckChoice("sAnimationCoalescing", st.animationCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
 		CheckChoice("sBacklogRelief", st.backlogRelief, { "Off", "DryRun", "Enforce", "Alternate" }, "Off");
 		CheckChoice("sRunawayThrottle", st.runawayThrottle, { "Off", "DryRun", "Enforce", "Alternate" }, "Off");
 		CheckChoice("sCoalesceWhen", st.coalesceWhen, { "UnderLoad", "Always" }, "UnderLoad");

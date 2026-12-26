@@ -34,9 +34,12 @@ CXXFLAGS=(--target=x86_64-w64-windows-gnu "--gcc-install-dir=$GCC_DIR"
 errors() { clang++ "${CXXFLAGS[@]}" "$1" 2>&1 | grep -E "error" | grep -v "errors generated" | sed -E 's/:[0-9]+:[0-9]+:/:/' | sort -u || true; }
 
 # Baseline: library-only noise from including the headers.
-base="$CACHE/baseline.txt"
-printf '#include "Platform.h"\n' > "$CACHE/baseline.cpp"
-errors "$CACHE/baseline.cpp" > "$base"
+# One per run, so several runs can work side by side.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+base="$tmp/baseline.txt"
+printf '#include "Platform.h"\n' > "$tmp/baseline.cpp"
+errors "$tmp/baseline.cpp" > "$base"
 
 cd "$ROOT"
 files=("$@"); [[ ${#files[@]} -gt 0 ]] || files=(src/f4se/*.cpp)
