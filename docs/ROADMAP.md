@@ -43,6 +43,15 @@ These read `RuntimeFramework_Analysis.json` (or `GetDiagnostics` live), so each 
 2. **Multiplexer feed:** `plugins[]` names the source plugins whose scripts error or storm. The contract to define with the Multiplexer: map a merged plugin's forms back to its sources, so a merged `Dummy_Plugin_NN.esp` row is attributed to the original addons, plus hot reload of rule origins. The C API already supports the needed operations.
 3. **Cross-session trends:** the previous session's file is kept (0.14.0). Next is comparing the two, so a script that errors more after an update or a merge stands out.
 
+## Unlocked by the 1.10.163 decompilation
+
+See [ENGINE_NOTES.md](ENGINE_NOTES.md). None of these are built yet:
+
+1. **Match the engine's own limits:** use running stacks (200) as well as suspended ones (100) for the load level.
+2. **Backlog relief again:** start it before the engine's limit, cope with another mod writing the same setting, and retest.
+3. **Alias registrations** count as deliverable, so they can be measured and throttled.
+4. **Per-script throttling:** hold back only the flagged script's delivery. Needs a separate check on Next-Gen.
+
 ## Later
 
 - **Slow-handler detection in game.** The core already supports measuring handler time. Wiring it up means passing an `IStackCallbackFunctor` to `DispatchMethodCall` and reporting the elapsed time back. It's off for now because a completion callback per event isn't free. It would add a `slowHandlers[]` section to the analysis file.

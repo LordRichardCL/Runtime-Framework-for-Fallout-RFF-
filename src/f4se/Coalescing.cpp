@@ -118,14 +118,15 @@ namespace rff::f4se
 			static constexpr GatedEvent kGated = GatedEvent::Hit;
 			static CoalescingGate& Gate() { return GetRuntime().HitGate(); }
 			// Power, sneak and bash attacks and blocked hits are reported to scripts
-			// as distinct facts (OnHit's flags); never merge them into another hit.
+			// as distinct facts (OnHit's flags); never merge them into another hit. The
+			// engine's abHitBlocked is either block flag, so blocking with a weapon counts too.
 			static bool Special(const Event& e)
 			{
 				if (!e.usesHitData) {
 					return false;
 				}
 				using F = RE::HitData::Flag;
-				return e.hitData.flags.any(F::kPowerAttack, F::kSneakAttack, F::kBash, F::kTimedBash, F::kBlocked, F::kFatal);
+				return e.hitData.flags.any(F::kPowerAttack, F::kSneakAttack, F::kBash, F::kTimedBash, F::kBlocked, F::kBlockWithWeapon, F::kFatal);
 			}
 			static FormID Target(const Event& e) { return IdOf(e.target.get()); }
 			static FormID Middle(const Event& e) { return e.sourceFormID; }  // weapon or spell
