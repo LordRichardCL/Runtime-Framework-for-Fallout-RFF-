@@ -96,7 +96,7 @@ TEST_CASE("Census: adds up per script and per function")
 
 	const auto r = c.Report();
 	CHECK(r.find("2 look(s)") != std::string::npos);
-	CHECK(r.find("most at once 4000") != std::string::npos);
+	CHECK(r.find("most at once: 4000 waiting calls, 0 suspended stacks") != std::string::npos);
 	CHECK(r.find("up to 2976 were past the game's 1024-call queue (in 1 of 2 looks)") != std::string::npos);
 	CHECK(r.find("what waits: OnHit 64%, OnTimer 30%, results on their way back to a script 4%, not named 2%") != std::string::npos);
 	CHECK(r.find(" 60.0%  ScriptA.OnHit  (at most 3000 at once, in 1 look(s))") != std::string::npos);
@@ -115,7 +115,38 @@ TEST_CASE("Census: scripts beyond the tracking limit still count")
 	CHECK_EQ(c.Stats().unnamed, 10u);
 }
 
-TEST_CASE("Census: runtime samples on the main thread, reports and writes it")
+TEST_CASE("Census: names the busy objects suspended stacks wait for")
+{
+	BacklogCensus c;
+	const auto t = Clock::now();
+	WaitingCallSample s;  // nothing waiting in the queue: still worth a sample
+	s.suspended = 500;
+	s.blocked = { { "ReloadQuest (420E26BF)", "reloadscript", "OnAnimationEvent", 300 }, { "ReloadQuest (420E26BF)", "reloadscript", "Finish", 50 },
+		{ "Other (0A001234)", "other", "OnTimer", 100 } };
+	c.Add(s, t);
+	s.suspended = 100;
+	s.blocked = { { "Other (0A001234)", "other", "OnTimer", 60 } };
+	c.Add(s, t);
+
+	const auto top = c.TopBusyObjects(5);
+	CHECK_EQ(top.size(), 2u);
+	CHECK(top[0].object == "ReloadQuest (420E26BF)" && top[0].function == "OnAnimationEvent");
+	CHECK_EQ(top[0].waiting, 350u);
+	CHECK_EQ(top[0].peak, 350u);  // both functions, same object
+	CHECK_EQ(top[1].waiting, 160u);
+	CHECK_EQ(top[1].samples, 2u);
+	CHECK_EQ(c.Stats().peakSuspended, 500u);
+
+	const auto r = c.Report(10, [](FormID id) { return id == 0x420E26BF ? std::string("Reload.esp") : std::string(); });
+	CHECK(r.find(" 58.3%  ReloadQuest (420E26BF) [Reload.esp]  reloadscript.OnAnimationEvent  (at most 350 at once, in 1 look(s))") != std::string::npos);
+	CHECK(r.find(" 26.7%  Other (0A001234)  other.OnTimer") != std::string::npos);
+	CHECK(r.find("stack memory") == std::string::npos);
+	s.suspendedOnMemory = 100;
+	c.Add(s, t);
+	CHECK(c.Report().find("14% of the suspended stacks waited for stack memory") != std::string::npos);
+}
+
+TEST_CASE("Census: runtime samples, reports and writes it")
 {
 	FakeSink sink;
 	FakeScheduler sched;
@@ -123,6 +154,8 @@ TEST_CASE("Census: runtime samples on the main thread, reports and writes it")
 	FakeWorld world;
 	FakeInspector inspector;
 	inspector.next = Sample(1024, 11000, { { "SomeMod:Loop", "OnHit", 12024 } });
+	inspector.next.suspended = 20;
+	inspector.next.blocked = { { "BusyQuest (0A001234)", "busy", "OnTimer", 20 } };
 	Config cfg;
 	cfg.rules.autoLoad = false;
 	cfg.stabilization.enableMonitor = true;
@@ -134,7 +167,6 @@ TEST_CASE("Census: runtime samples on the main thread, reports and writes it")
 	const auto until = Clock::now() + 5s;
 	while (inspector.reads == 0 && Clock::now() < until) {
 		rt.OnVMStats(12000, 20, 12024, 0);
-		CHECK_EQ(inspector.reads, 0);  // never on the VM's thread
 		sched.RunFrame();
 		std::this_thread::sleep_for(10ms);
 	}
@@ -142,6 +174,8 @@ TEST_CASE("Census: runtime samples on the main thread, reports and writes it")
 	CHECK(rt.StabilizationReport().find("100.0%  SomeMod:Loop.OnHit") != std::string::npos);
 	const auto json = rt.AnalysisJson();
 	CHECK(json.find("\"backlog\"") != std::string::npos);
+	CHECK(json.find("\"busyObjects\"") != std::string::npos);
+	CHECK(json.find("\"0x0A001234\"") != std::string::npos);
 	CHECK(json.find("\"peakOverflow\": 11000") != std::string::npos);
 }
 

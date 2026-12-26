@@ -155,12 +155,13 @@ namespace rff
 		Unavailable  // never works here (see the reason)
 	};
 
-	// Read-only look inside the Papyrus VM (main thread).
+	// Read-only look inside the Papyrus VM. Called on the VM's thread, from its statistics event.
 	class IVMInspector
 	{
 	public:
 		virtual ~IVMInspector() = default;
-		// Counts the calls waiting in the VM's queue per script and function.
+		// Counts the calls waiting in the VM's queue per script and function, and the
+		// suspended stacks per object they wait for.
 		virtual VMInspectResult ReadWaitingCalls(WaitingCallSample& out, std::string& error) = 0;
 	};
 

@@ -181,6 +181,24 @@ namespace rff
 					calls.emplace_back(std::move(o));
 				}
 				b.emplace_back("calls", json::Value(std::move(calls)));
+				b.emplace_back("suspended", json::Num(static_cast<double>(st.suspended)));
+				b.emplace_back("suspendedOnMemory", json::Num(static_cast<double>(st.suspendedOnMemory)));
+				b.emplace_back("peakSuspended", json::Num(st.peakSuspended));
+				json::Array busy;
+				for (const auto& e : src.census->TopBusyObjects(src.topScripts)) {
+					json::Object o;
+					o.emplace_back("object", json::Str(e.object));
+					if (const auto id = FormIDInObjectText(e.object)) {
+						FormValue(*id, src, "objectForm", o);
+					}
+					o.emplace_back("script", json::Str(e.script));
+					o.emplace_back("function", json::Str(e.function));
+					o.emplace_back("waiting", json::Num(static_cast<double>(e.waiting)));
+					o.emplace_back("peak", json::Num(e.peak));
+					o.emplace_back("samples", json::Num(e.samples));
+					busy.emplace_back(std::move(o));
+				}
+				b.emplace_back("busyObjects", json::Value(std::move(busy)));
 				root.emplace_back("backlog", json::Value(std::move(b)));
 			}
 		}

@@ -1,5 +1,7 @@
 #include "rff/BacklogCensus.h"
 
+#include "rff/Analysis.h"  // FormIDInObjectText
+
 #include <algorithm>
 #include <format>
 #include <tuple>
@@ -39,8 +41,8 @@ namespace rff
 
 	void BacklogCensus::Add(const WaitingCallSample& sample, TimePoint now)
 	{
-		if (sample.Total() == 0) {
-			return;  // drained before the main thread got to it
+		if (sample.Total() == 0 && sample.suspended == 0) {
+			return;
 		}
 		std::lock_guard lock(_mutex);
 		++_stats.samples;
@@ -50,6 +52,9 @@ namespace rff
 		_stats.peakTotal = std::max(_stats.peakTotal, sample.Total());
 		_stats.peakOverflow = std::max(_stats.peakOverflow, sample.overflow);
 		_stats.samplesWithOverflow += sample.overflow > 0 ? 1 : 0;
+		_stats.suspended += sample.suspended;
+		_stats.suspendedOnMemory += sample.suspendedOnMemory;
+		_stats.peakSuspended = std::max(_stats.peakSuspended, sample.suspended);
 		_stats.maxLockedMs = std::max(_stats.maxLockedMs, sample.lockedMs);
 		// Never hold the game's queue for more than 0.1% of the time.
 		const auto pause = std::chrono::duration_cast<Duration>(std::chrono::duration<double, std::milli>(sample.lockedMs * 1000.0));
@@ -67,6 +72,24 @@ namespace rff
 			auto& e = it->second;
 			e.waiting += c.count;
 			e.peak = std::max(e.peak, c.count);
+			++e.samples;
+		}
+		std::map<std::pair<std::string, std::string>, std::uint32_t> perObject;  // in this sample
+		for (const auto& b : sample.blocked) {
+			auto key = std::pair(b.object, b.script);
+			if (!_busy.contains(key) && _busy.size() >= kMaxTracked) {
+				continue;
+			}
+			auto& e = _busy[key];
+			e.waiting += b.count;
+			if (e.functions.size() < 16 || e.functions.contains(b.function)) {
+				e.functions[b.function] += b.count;
+			}
+			perObject[std::move(key)] += b.count;
+		}
+		for (const auto& [key, count] : perObject) {
+			auto& e = _busy[key];
+			e.peak = std::max(e.peak, count);
 			++e.samples;
 		}
 	}
@@ -125,7 +148,30 @@ namespace rff
 		return TopFunctionsLocked(n);
 	}
 
-	std::string BacklogCensus::Report(std::size_t topN) const
+	std::vector<BusyObject> BacklogCensus::TopBusyLocked(std::size_t n) const
+	{
+		std::vector<BusyObject> v;
+		v.reserve(_busy.size());
+		for (const auto& [key, e] : _busy) {
+			const auto top = std::max_element(e.functions.begin(), e.functions.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+			v.push_back({ key.first, key.second, top != e.functions.end() ? top->first : std::string(), e.waiting, e.peak, e.samples });
+		}
+		std::sort(v.begin(), v.end(), [](const BusyObject& a, const BusyObject& b) {
+			return a.waiting != b.waiting ? a.waiting > b.waiting : std::tie(a.object, a.script) < std::tie(b.object, b.script);
+		});
+		if (v.size() > n) {
+			v.resize(n);
+		}
+		return v;
+	}
+
+	std::vector<BusyObject> BacklogCensus::TopBusyObjects(std::size_t n) const
+	{
+		std::lock_guard lock(_mutex);
+		return TopBusyLocked(n);
+	}
+
+	std::string BacklogCensus::Report(std::size_t topN, const NameFn& pluginOf) const
 	{
 		std::lock_guard lock(_mutex);
 		std::string r;
@@ -135,7 +181,8 @@ namespace rff
 		if (_stats.samples == 0) {
 			return r;
 		}
-		r += std::format("Backlog census: {} look(s) at the waiting script calls while the VM was backed up; most at once {}\n", _stats.samples, _stats.peakTotal);
+		r += std::format("Backlog census: {} look(s) while the VM was backed up; most at once: {} waiting calls, {} suspended stacks\n", _stats.samples,
+			_stats.peakTotal, _stats.peakSuspended);
 		if (_stats.peakOverflow > 0) {
 			r += std::format("  up to {} were past the game's {}-call queue (in {} of {} looks); the game answers those last, newest first\n",
 				_stats.peakOverflow, kGameQueueSize, _stats.samplesWithOverflow, _stats.samples);
@@ -156,6 +203,20 @@ namespace rff
 		for (const auto& e : TopLocked(topN)) {
 			r += std::format("  {:5.1f}%  {}.{}  (at most {} at once, in {} look(s))\n", Percent(e.waiting, _stats.waiting),
 				e.script.empty() ? "(no script)" : e.script, e.function, e.peak, e.samples);
+		}
+		const auto busy = TopBusyLocked(topN);
+		if (!busy.empty()) {
+			r += "  suspended stacks wait for these busy objects (an object runs one script call at a time):\n";
+			for (const auto& b : busy) {
+				const auto id = FormIDInObjectText(b.object);
+				const auto plugin = id && pluginOf ? pluginOf(*id) : std::string();
+				r += std::format("  {:5.1f}%  {}{}  {}.{}  (at most {} at once, in {} look(s))\n", Percent(b.waiting, _stats.suspended),
+					b.object.empty() ? "(unknown object)" : b.object, plugin.empty() ? "" : std::format(" [{}]", plugin), b.script, b.function, b.peak, b.samples);
+			}
+		}
+		if (_stats.suspendedOnMemory > 0) {
+			r += std::format("  {:.0f}% of the suspended stacks waited for stack memory; a higher iMaxAllocatedMemoryBytes would help (the game allows up to 1048576)\n",
+				Percent(_stats.suspendedOnMemory, _stats.suspended));
 		}
 		return r;
 	}

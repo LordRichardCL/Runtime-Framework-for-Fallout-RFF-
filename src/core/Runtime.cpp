@@ -534,7 +534,11 @@ namespace rff
 		if (const auto budget = _services.vmTuning ? _services.vmTuning->PapyrusBudget() : std::string(); !budget.empty()) {
 			r += std::format("Papyrus VM: budget now {}\n", budget);
 		}
-		r += _census.Report();
+		BacklogCensus::NameFn pluginOf;
+		if (_services.forms) {
+			pluginOf = [forms = _services.forms](FormID id) { return forms->PluginNameOf(id).value_or(std::string()); };
+		}
+		r += _census.Report(10, pluginOf);
 		if (_relief.Mode() != CoalesceMode::Off) {
 			r += _relief.Report();
 		}
@@ -661,7 +665,7 @@ namespace rff
 		}
 		ApplyRelief(_relief.Observe(after, running, Clock::now()));
 		HoldRelief();
-		TakeCensus(after, pendingMessages);
+		TakeCensus(after, pendingMessages + suspended);
 		if (_services.vmTuning) {
 			const auto second = std::chrono::duration_cast<std::chrono::seconds>(Clock::now().time_since_epoch()).count();
 			if (_budgetSampleSecond.exchange(second) != second) {
@@ -675,21 +679,20 @@ namespace rff
 		if (!_config.stabilization.backlogCensus || !_services.vmInspector || !_census.Claim(level, waiting, Clock::now())) {
 			return;
 		}
-		RunOnMainThreadOnce(&_census, [this] {
-			WaitingCallSample sample;
-			std::string err;
-			switch (_services.vmInspector->ReadWaitingCalls(sample, err)) {
-			case VMInspectResult::Ok:
-				_census.Add(sample, Clock::now());
-				break;
-			case VMInspectResult::Busy:
-				break;
-			case VMInspectResult::Unavailable:
-				log::info("Stabilization: backlog census not available ({})", err);
-				_census.NoteUnavailable(std::move(err));
-				break;
-			}
-		});
+		// Here on the VM's own thread, right after its update: nothing it queued can move meanwhile.
+		WaitingCallSample sample;
+		std::string err;
+		switch (_services.vmInspector->ReadWaitingCalls(sample, err)) {
+		case VMInspectResult::Ok:
+			_census.Add(sample, Clock::now());
+			break;
+		case VMInspectResult::Busy:
+			break;
+		case VMInspectResult::Unavailable:
+			log::info("Stabilization: backlog census not available ({})", err);
+			_census.NoteUnavailable(std::move(err));
+			break;
+		}
 	}
 
 	void Runtime::HoldRelief()

@@ -1,17 +1,21 @@
 // Backlog census, the reading side: counts the calls waiting in the Papyrus VM's queue
-// per script and function.
+// per script and function, and the suspended stacks per object they wait for.
 //
 // Every waiting call sits in VirtualMachine::funcMsgQueue (1024 entries) or, once that
 // is full, in overflowFuncMsgs. The VM adds and takes calls while holding funcQueueLock
 // and then the queue's own lock; this takes the same two in the same order. An entry
 // keeps its script type and function name alive while it is queued, so both can be read
-// for as long as the locks are held. Nothing is changed, and nothing is allocated or
-// logged while they are held. See docs/ENGINE_NOTES.md.
+// for as long as the locks are held. Suspended stacks sit in two queues with an overflow
+// list each, all guarded by suspendQueueLock.
+//
+// Runs on the VM's own thread, from the statistics event at the end of its update, so no
+// script is running meanwhile. Nothing is changed. See docs/ENGINE_NOTES.md.
 
 #include "Platform.h"
 
 #include <cstddef>
 #include <cstring>
+#include <mutex>
 #include <thread>
 
 namespace rff::f4se
@@ -25,12 +29,22 @@ namespace rff::f4se
 		static_assert(offsetof(Internal::VirtualMachine, funcQueueLock) == 0x240);
 		static_assert(offsetof(Internal::VirtualMachine, funcMsgQueue) == 0x8260);
 		static_assert(offsetof(Internal::VirtualMachine, overflowFuncMsgs) == 0x8288);
+		static_assert(offsetof(Internal::VirtualMachine, suspendQueueLock) == 0xBD30);
+		static_assert(offsetof(Internal::VirtualMachine, stacksToResume) == 0xBD38);
+		static_assert(offsetof(Internal::VirtualMachine, stacksToSuspendOverflow) == 0xBD50);
+		static_assert(offsetof(RE::BSScript::Stack, top) == 0x60);
+		static_assert(offsetof(RE::BSScript::Stack, state) == 0x68);
+		static_assert(offsetof(RE::BSScript::StackFrame, previousFrame) == 0x08);
+		static_assert(offsetof(RE::BSScript::StackFrame, self) == 0x28);
 		static_assert(offsetof(Internal::RawFuncCallQuery, objType) == 0x18);
 		static_assert(offsetof(Internal::RawFuncCallQuery, name) == 0x20);
 
 		constexpr std::size_t kSlots = 512;             // power of two
 		constexpr std::size_t kMaxUsed = 384;           // keeps probing short
 		constexpr std::uint32_t kMaxOverflowRead = 3072;  // beyond this, every n-th entry stands for n
+		constexpr std::uint32_t kMaxSuspendedRead = 3000;
+		constexpr std::uint32_t kSuspendRing = 256;       // slots in each queue's ring
+		constexpr std::size_t kMaxBusy = 64;              // object + function pairs per look
 		constexpr int kLockAttempts = 200;
 
 		struct Slot
@@ -41,7 +55,8 @@ namespace rff::f4se
 			char script[96];
 			char function[64];
 		};
-		std::array<Slot, kSlots> g_slots;  // main thread only
+		std::array<Slot, kSlots> g_slots;  // one look at a time (g_busy)
+		std::mutex g_busy;
 
 		template <std::size_t N>
 		void CopyName(char (&to)[N], const char* from)
@@ -57,7 +72,7 @@ namespace rff::f4se
 		// type information, so a surprise is counted as unnamed rather than misread.
 		bool IsRawQuery(const Internal::IFuncCallQuery* query)
 		{
-			static const void* known = nullptr;  // main thread only
+			static const void* known = nullptr;  // one look at a time
 			const auto* const vtable = *reinterpret_cast<const void* const* const*>(query);
 			if (vtable == known) {
 				return true;
@@ -114,6 +129,150 @@ namespace rff::f4se
 		};
 	}
 
+	namespace
+	{
+		using ScriptObject = RE::BSScript::Object;
+
+		struct Busy
+		{
+			const void* object;
+			const void* name;
+			std::size_t handle;
+			std::uint32_t count;
+			char script[96];
+			char function[64];
+		};
+		std::array<Busy, kMaxBusy> g_busyObjects;  // one look at a time
+
+		struct SuspendedTally
+		{
+			std::size_t used{ 0 };
+			std::uint32_t total{ 0 };
+			std::uint32_t onMemory{ 0 };
+
+			// `self` is locked by another stack; `name` is what this one wants to do on it.
+			void Blocked(const RE::BSScript::Variable& self, const char* name, std::uint32_t weight)
+			{
+				if (!self.is<ScriptObject>()) {
+					return;
+				}
+				const auto object = RE::BSScript::get<ScriptObject>(self);
+				if (!object || !name) {
+					return;
+				}
+				for (std::size_t i = 0; i < used; ++i) {
+					if (g_busyObjects[i].object == object.get() && g_busyObjects[i].name == name) {
+						g_busyObjects[i].count += weight;
+						return;
+					}
+				}
+				if (used == kMaxBusy) {
+					return;  // still in the total
+				}
+				auto& b = g_busyObjects[used++];
+				b.object = object.get();
+				b.name = name;
+				b.handle = object->handle;
+				b.count = weight;
+				CopyName(b.script, object->type ? object->type->name.c_str() : nullptr);
+				CopyName(b.function, name);
+			}
+
+			void Count(const Internal::SuspendedStack& s, std::uint32_t weight)
+			{
+				using State = RE::BSScript::Stack::State;
+				const auto* const stack = s.stack.get();
+				if (!stack) {
+					return;
+				}
+				total += weight;
+				const auto state = stack->state.get();
+				if (state == State::kWaitingOnMemory) {
+					onMemory += weight;
+				} else if (state == State::kWaitingInOtherStackForCall) {
+					if (const auto* const q = s.funcCallQuery.get(); q && IsRawQuery(q)) {
+						const auto* const raw = static_cast<const Internal::RawFuncCallQuery*>(q);
+						Blocked(raw->self, raw->name.c_str(), weight);
+					}
+				} else if (state == State::kWaitingInOtherStackForReturn || state == State::kWaitingInOtherStackForReturnNoPop) {
+					// The call is done; its caller's object is busy. The finished frame is still on top unless popped.
+					const auto* frame = stack->top;
+					if (frame && state == State::kWaitingInOtherStackForReturn) {
+						frame = frame->previousFrame;
+					}
+					if (frame && frame->owningFunction) {
+						Blocked(frame->self, frame->owningFunction->GetName().c_str(), weight);
+					}
+				}
+			}
+
+			template <class Queue>
+			void CountQueue(const Queue* queue)
+			{
+				const auto* const ring = queue && queue->locklessQueue ? &queue->locklessQueue->queued : nullptr;
+				if (!ring) {
+					return;
+				}
+				const std::uint32_t first = ring->start;
+				const std::uint32_t n = (ring->end - first) & (kSuspendRing - 1);
+				for (std::uint32_t i = 0; i < n; ++i) {
+					if (const auto* const entry = ring->data[(first + i) & (kSuspendRing - 1)]) {
+						Count(*entry, 1);
+					}
+				}
+			}
+
+			template <class Array>
+			void CountOverflow(const Array* list)
+			{
+				const std::uint32_t n = list ? static_cast<std::uint32_t>(list->size()) : 0;
+				const std::uint32_t step = n / kMaxSuspendedRead + 1;
+				for (std::uint32_t i = 0; i < n; i += step) {
+					Count((*list)[i], std::min(step, n - i));
+				}
+			}
+		};
+
+		bool TryLock(RE::BSSpinLock& lock)
+		{
+			for (int i = 0; i < kLockAttempts; ++i) {
+				if (lock.try_lock()) {
+					return true;
+				}
+				std::this_thread::yield();
+			}
+			return false;
+		}
+
+		void ReadSuspended(Internal::VirtualMachine& vm, WaitingCallSample& out)
+		{
+			if (!TryLock(vm.suspendQueueLock)) {
+				return;
+			}
+			const auto start = Clock::now();
+			SuspendedTally tally;
+			tally.CountQueue(vm.stacksToSuspend);
+			tally.CountQueue(vm.stacksToResume);
+			tally.CountOverflow(vm.stacksToSuspendOverflow);
+			tally.CountOverflow(vm.stacksToResumeOverflow);
+			const auto held = Clock::now() - start;
+			vm.suspendQueueLock.unlock();
+
+			out.suspended = tally.total;
+			out.suspendedOnMemory = tally.onMemory;
+			out.lockedMs += std::chrono::duration<double, std::milli>(held).count();
+			// The game's own text for a script object: editor ID and form ID, alias, effect...
+			auto& policy = vm.GetObjectHandlePolicy();
+			out.blocked.reserve(tally.used);
+			for (std::size_t i = 0; i < tally.used; ++i) {
+				const auto& b = g_busyObjects[i];
+				RE::BSFixedString text;
+				policy.ConvertHandleToString(b.handle, text);
+				out.blocked.push_back({ text.c_str(), b.script, b.function, b.count });
+			}
+		}
+	}
+
 	VMInspectResult VMInspector::ReadWaitingCalls(WaitingCallSample& out, std::string& error)
 	{
 		if (REL::Module::IsNG()) {
@@ -125,17 +284,17 @@ namespace rff::f4se
 		if (!vm) {
 			return VMInspectResult::Busy;
 		}
+		const std::unique_lock one(g_busy, std::try_to_lock);
+		if (!one) {
+			return VMInspectResult::Busy;
+		}
 		std::memset(g_slots.data(), 0, sizeof(g_slots));  // also touches the memory before locking
 
-		bool locked = false;
-		for (int i = 0; i < kLockAttempts && !(locked = vm->funcQueueLock.try_lock()); ++i) {
-			std::this_thread::yield();
-		}
-		if (!locked) {
+		if (!TryLock(vm->funcQueueLock)) {
 			return VMInspectResult::Busy;  // try again at the next sample
 		}
 		std::atomic_ref<std::uint32_t> queueLock{ vm->funcMsgQueue.lock };
-		locked = false;
+		bool locked = false;
 		for (int i = 0; i < kLockAttempts && !locked; ++i) {
 			std::uint32_t expected = 0;
 			locked = queueLock.compare_exchange_strong(expected, 1);
@@ -176,6 +335,7 @@ namespace rff::f4se
 				out.calls.push_back({ s.script, s.function, s.count });
 			}
 		}
+		ReadSuspended(*vm, out);
 		return VMInspectResult::Ok;
 	}
 }

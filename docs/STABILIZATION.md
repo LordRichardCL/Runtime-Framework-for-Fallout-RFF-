@@ -27,24 +27,27 @@ What it does with that:
   - periodic `Stabilization:` summaries in the log;
   - a section in `GetDiagnostics()`.
 
-### Backlog census (0.18.0)
+### Backlog census (0.18.0, busy objects since 0.19.0)
 
 `StatsEvent` says how many calls wait, not whose. While the VM is backed up (Elevated or Critical, with at least 100 calls waiting), RFF looks at the game's own queue of waiting calls every 2 s and counts them per script and function:
 
 ```
-Backlog census: 14 look(s) at the waiting script calls while the VM was backed up; most at once 12804
+Backlog census: 14 look(s) at the waiting script calls while the VM was backed up; most at once: 12804 waiting calls, 474 suspended stacks
   up to 11780 were past the game's 1024-call queue (in 9 of 14 looks); the game answers those last, newest first
   what waits: OnHit 71%, OnTimer 12%, results on their way back to a script 9%
    64.2%  SomeMod:CombatScript.OnHit  (at most 8112 at once, in 14 look(s))
+  suspended stacks wait for these busy objects (an object runs one script call at a time):
+   91.0%  SomeQuest (0A001234) [SomeMod.esp]  somequestscript.OnAnimationEvent  (at most 474 at once, in 9 look(s))
 ```
 
 (The numbers above are an example.) A high `OnHit` share means the hit coalescing and throttle modes have something to gain; a high share of timers or custom functions means they don't.
 
-- **Read-only.** It takes the same two locks as the game, in the same order, counts, and lets go. It allocates and logs nothing while holding them, and gives up if the VM is busy.
+- **Read-only.** It takes the same locks as the game, counts, and lets go, and gives up if the VM is busy. Since 0.19.0 it runs on the VM's own thread at the end of its update, when no script is running.
 - **Bounded.** At most about 4,100 entries per look (larger backlogs are sampled evenly), and never more than 0.1% of the time.
 - **1.10.163 only.** Elsewhere the report says it's not available.
-- **It covers waiting calls**, not scripts that are already running or suspended in the middle of a function.
+- **It covers waiting calls and suspended stacks**, not scripts that are running or sleeping (`Utility.Wait`).
 - `bBacklogCensus = false` turns it off.
+- `python3 tools/stackdump.py Papyrus.0.log` gives a similar summary from the stack dumps in any log.
 
 **Safety properties:**
 
