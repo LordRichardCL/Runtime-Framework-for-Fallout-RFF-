@@ -136,7 +136,12 @@ namespace rff
 		virtual ~IVMTuning() = default;
 		// Raises the budget to at least these values (never lowers). False + reason if unavailable.
 		virtual bool RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error) = 0;
-		// Puts back the values seen before the first raise. No-op if nothing was raised.
+		// While raised: raises again if another mod changed a value. True if one had.
+		virtual bool HoldPapyrusBudget() = 0;
+		// The current values, for reports ("" if unknown). Any thread.
+		virtual std::string PapyrusBudget() = 0;
+		// Puts back the values from before the raise, or leaves what another mod has
+		// written since. No-op if nothing was raised.
 		virtual void RestorePapyrusBudget() = 0;
 	};
 

@@ -2,7 +2,7 @@
 
 ## Done
 
-- **Core runtime** (engine-agnostic; 137 unit tests; clean under ASan, UBSan and TSan):
+- **Core runtime** (engine-agnostic; 141 unit tests; clean under ASan, UBSan and TSan):
   - event bus, task manager, data store, caches, rule engine (JSON + CSV), safety net, persistence, C API;
   - in-game self-test logic.
 - **F4SE adapter** on [alandtse/CommonLibF4](https://github.com/alandtse/CommonLibF4), pinned as a submodule:
@@ -45,12 +45,13 @@ These read `RuntimeFramework_Analysis.json` (or `GetDiagnostics` live), so each 
 
 ## Unlocked by the 1.10.163 decompilation
 
-See [ENGINE_NOTES.md](ENGINE_NOTES.md). None of these are built yet:
+See [ENGINE_NOTES.md](ENGINE_NOTES.md). Built in 0.16.0, not yet tested in game:
 
-1. **Match the engine's own limits:** use running stacks (200) as well as suspended ones (100) for the load level.
-2. **Backlog relief again:** start it before the engine's limit, cope with another mod writing the same setting, and retest.
-3. **Alias registrations** count as deliverable, so they can be measured and throttled.
-4. **Per-script throttling:** hold back only the flagged script's delivery. Needs a separate check on Next-Gen.
+- the load level uses the game's own limits (200 running / 100 suspended stacks);
+- backlog relief starts from those limits, about 4 s before the game would dump stacks, and copes with another mod writing the same setting;
+- registrations on quest aliases are counted, merged and throttled like the target's own (1.10.163 only).
+
+Next: **per-script throttling**, holding back only the flagged script's delivery instead of every script registered on the target. It changes how events are delivered, so it comes after 0.16.0 is confirmed in game, and needs a separate check on Next-Gen.
 
 ## Later
 

@@ -1,6 +1,7 @@
 #pragma once
 // F4SE implementations of the core's platform interfaces.
 
+#include "rff/BacklogRelief.h"  // BudgetSlot
 #include "rff/Platform.h"
 
 namespace rff::f4se
@@ -37,15 +38,19 @@ namespace rff::f4se
 	{
 	public:
 		bool RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error) override;
+		bool HoldPapyrusBudget() override;
+		std::string PapyrusBudget() override;
 		void RestorePapyrusBudget() override;
 
 	private:
+		void ResolveLocked();
+
+		std::mutex _mutex;  // reports read the values from other threads
 		RE::Setting* _update{ nullptr };
 		RE::Setting* _tasklet{ nullptr };
-		float _origUpdate{ 0.0f };
-		float _origTasklet{ 0.0f };
+		BudgetSlot _updateSlot;
+		BudgetSlot _taskletSlot;
 		bool _resolved{ false };
-		bool _raised{ false };
 	};
 
 	class WorldProvider final : public IWorldProvider

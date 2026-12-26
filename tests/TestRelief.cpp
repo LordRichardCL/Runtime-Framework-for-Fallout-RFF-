@@ -1,6 +1,9 @@
 #include "Fakes.h"
 #include "Test.h"
 
+#include <thread>
+#include <utility>
+
 #include "rff/BacklogRelief.h"
 #include "rff/Runtime.h"
 
@@ -37,6 +40,17 @@ namespace
 			raised = false;
 			++restores;
 		}
+		bool HoldPapyrusBudget() override
+		{
+			if (!raised) {
+				return false;
+			}
+			++holds;
+			return std::exchange(otherModWrote, false);
+		}
+		std::string PapyrusBudget() override { return raised ? "raised" : "normal"; }
+		bool otherModWrote{ false };
+		int holds{ 0 };
 		bool available{ true };
 		bool raised{ false };
 		float update{ 0 }, tasklet{ 0 };
@@ -65,7 +79,7 @@ TEST_CASE("Relief: Enforce boosts on backlog, restores when Normal, records the 
 	const auto s = r.Stats();
 	CHECK_EQ(s.episodes, 1u);
 	CHECK_EQ(s.boosts, 1u);
-	CHECK_EQ(s.peakSuspended, 1309u);
+	CHECK_EQ(s.peakStacks, 1309u);
 	CHECK(s.longestSeconds > 11.9 && s.longestSeconds < 12.1);
 	CHECK(s.boostedSeconds > 11.9 && s.boostedSeconds < 12.1);
 	CHECK_EQ(s.drainSamples, 1u);  // (1309 - 100) / 10 s
@@ -159,4 +173,65 @@ iReliefMaxSeconds = 2
 		CHECK(!tuning.raised);
 		CHECK(rt.StabilizationReport().find("NOT ACTING (missing)") != std::string::npos);
 	}
+}
+
+TEST_CASE("Relief: BudgetSlot restores the latest value another mod wrote, never a stale one")
+{
+	BudgetSlot s;
+	CHECK(!s.Hold(1.0f).has_value());     // not raised: nothing to do
+	CHECK(!s.Restore(1.0f).has_value());
+	// Nobody interferes: the original comes back.
+	CHECK(s.Raise(1.2f, 4.0f) == 4.0f);
+	CHECK(!s.Hold(4.0f).has_value());
+	CHECK(s.Restore(4.0f) == std::optional(1.2f));
+	CHECK(!s.Active());
+	// A later raise starts from the value at that time.
+	CHECK(s.Raise(0.9f, 4.0f) == 4.0f);
+	CHECK(s.Hold(0.7f) == std::optional(4.0f));  // another mod wrote 0.7: raise again, remember 0.7
+	CHECK(s.Restore(4.0f) == std::optional(0.7f));
+	// It wrote just before the restore: leave its value alone.
+	s.Raise(0.9f, 4.0f);
+	CHECK(!s.Restore(0.8f).has_value());
+	// Never lowers a higher value.
+	CHECK(s.Raise(8.0f, 4.0f) == 8.0f);
+	CHECK(s.Hold(6.0f) == std::optional(6.0f));
+	CHECK(s.Restore(6.0f) == std::optional(6.0f));
+}
+
+TEST_CASE("Relief: runtime relieves a running-stack backlog and holds the budget against another mod")
+{
+	FakeSink sink;
+	FakeScheduler sched;
+	FakeForms forms;
+	FakeWorld world;
+	FakeTuning tuning;
+	Config cfg;
+	cfg.rules.autoLoad = false;
+	cfg.stabilization.enableMonitor = true;
+	cfg.stabilization.backlogRelief = "Enforce";
+	Runtime rt(cfg);
+	PlatformServices svc{ &sink, &sched, &forms, &world };
+	svc.vmTuning = &tuning;
+	rt.Initialize(svc);
+	// 5,000 running stacks but few suspended: this used to count as Normal.
+	const auto until = Clock::now() + 5s;
+	while (!tuning.raised && Clock::now() < until) {
+		rt.OnVMStats(5000, 20, 4800, 0);
+		sched.RunFrame();
+		std::this_thread::sleep_for(10ms);
+	}
+	CHECK(tuning.raised);
+	CHECK(rt.VMUnderLoad());
+	tuning.otherModWrote = true;
+	const int holds = tuning.holds;
+	rt.OnVMStats(5000, 20, 4800, 0);
+	rt.OnVMStats(5000, 20, 4800, 0);  // same frame: only one check is queued
+	sched.RunFrame();
+	CHECK_EQ(tuning.holds, holds + 1);
+	CHECK_EQ(rt.Relief().Stats().holdOverwritten, 1u);
+	const auto rep = rt.StabilizationReport();
+	CHECK(rep.find("another mod changed the budget while it was raised, in 1 of") != std::string::npos);
+	CHECK(rep.find("peak 5000 stacks") != std::string::npos);
+	CHECK(rep.find("budget now raised") != std::string::npos);
+	CHECK(rep.find("over the game's own limit (200 running / 100 suspended stacks) 1 time(s)") != std::string::npos);
 }

@@ -20,7 +20,7 @@ The files carry `"schema": 1`. Fields are only added within a schema version. A 
     { "script": "followersscript", "event": "OnHit", "flags": 5, "lastFlagged": 1797889280 }
   ],
   "ab": {
-    "settings": "10 errors/s over 10 s, clear 30 s, 2.00/s per target, reflag known, all hits",
+    "settings": "10 errors/s over 10 s, clear 30 s, 2.00/s per target, reflag known, all hits and aliases",
     "sessions": 3,
     "dryRun":  { "episodes": 7, "errors": 1400, "flaggedSeconds": 310, "hits": 280, "heldBack": 190 },
     "enforce": { "episodes": 7, "errors": 420, "flaggedSeconds": 290, "hits": 270, "heldBack": 186 }
@@ -39,7 +39,7 @@ The report and `abAllSessions.verdict` give a verdict once each mode has at leas
 | Section | Contents | Who it's for |
 |---|---|---|
 | `origin`, `writtenUnix`, `sessionStartUnix` | `"game"` or `"replay"`, plus timestamps | Every reader |
-| `vm` | VM load level, running/suspended stacks (current, average and peak), stack dumps, errors, warnings, `messages`, `analysedMessages`, error rate and peak, `errorFlood` | MCM page, indicator history |
+| `vm` | VM load level, running/suspended stacks (current and peak, plus average suspended), time over the game's own limit (0.16.0), stack dumps, errors, warnings, `messages`, `analysedMessages`, error rate and peak, `errorFlood` | MCM page, indicator history |
 | `scripts[]` | Top 25 scripts by errors: errors, warnings, errors in stack dumps, last function/message/object, `ignored`, and `objectForm`/`objectFormPlugin` parsed from the object text | MCM page, Multiplexer feed |
 | `storms` | `stormSeconds`, plus `top[]` storm targets with event, deliveries, would-deliver, peak per second, reduction and the dominant object/source with their plugins | Future detectors |
 | `runaway` | Mode, `alternate`, thresholds, `flags`, `episodes`, `byMode[]` (errors, flagged seconds, hits, held back, `errorsPerHit` or `null`), `abAllSessions` (the A/B over all sessions, with `change` and `verdict`), `recentFlags[]`, `closestUnflagged`, `known[]` (with `seenThisSession`) | A/B verdicts, MCM page |

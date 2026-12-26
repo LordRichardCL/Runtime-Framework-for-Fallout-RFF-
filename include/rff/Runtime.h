@@ -213,6 +213,8 @@ namespace rff
 		BacklogRelief _relief;
 		RunawayThrottle _throttle;
 		void ApplyRelief(ReliefAction action);
+		void HoldRelief();  // re-applies a raised budget that another mod changed
+		std::atomic<bool> _reliefHoldPending{ false };
 		std::unique_ptr<CoalescingGate> _magicGate;
 		std::unique_ptr<CoalescingGate> _hitGate;
 		CoalescingGateConfig MagicGateConfig(bool resolveExclusions);

@@ -15,7 +15,7 @@ The monitor is **read-only** and has no hooks. It subscribes to two events the P
 
 What it does with that:
 
-- **Measures real VM load.** The smoothed suspended-stack count drives a Normal / Elevated / Critical level, with hysteresis; the thresholds are configurable.
+- **Measures real VM load.** The smoothed suspended-stack count drives a Normal / Elevated / Critical level, with hysteresis; the thresholds are configurable. Since 0.16.0 the VM is also at least Elevated while it's over the game's own limit (more than 200 running or 100 suspended stacks) for 1 s in a row (`bVMUseGameLimits`).
 - **Detects stack dumps as they happen**, logs them, and lists the scripts whose stacks were dumped.
 - **Attributes errors to scripts.** Each error is charged to the innermost script on its stack (e.g. `MyMod:CompanionAliasScript.OnHit()`), so the report names the *mods* responsible.
 - **Throttles RFF's own deliveries** (`bFeedBackpressure`). When the VM is stressed, RFF releases fewer of its own Papyrus callbacks, so it never adds to the problem. Other mods are not touched.
@@ -111,18 +111,19 @@ The VM's per-frame time is a game setting: `[Papyrus] fUpdateBudgetMS` (plus `fE
 | No hooks | Two floats in the game's INI setting collection are changed on the main thread |
 | Bounded cost | Extra frame time only during a backlog, capped per episode at `iReliefMaxSeconds` (default 60 s). A backlog that outlasts that isn't a burst, so the original budget comes back |
 | Respects the user | Never lowers a value you set yourself. It uses the main INI collection, never `Fallout4Prefs.ini`, so nothing is written back to your files |
-| Visible | Log lines when the budget is raised or restored; `+budget` on the indicator; a report section |
+| Shares the setting (0.16.0) | If another mod changes the budget while it's raised, RFF raises it again (checked once a frame) and restores that mod's latest value at the end. The report says how often it happened |
+| Visible | Log lines when the budget is raised or restored; the current values; `+budget` on the indicator; a report section |
 | Fails safe | If the settings can't be found, or your own values already meet the relief values (many setups run 2.4 ms, some 8 ms), relief reports `NOT ACTING` with the reason and keeps measuring |
 
-**On OG the engine reads `fUpdateBudgetMS` every frame**, according to the 1.10.163 decompilation ([ENGINE_NOTES.md](ENGINE_NOTES.md)), so raising it should work. An earlier version of this page concluded the opposite. How much it helps in game is still unmeasured, and another mod that writes the same setting can undo it. That's why relief measures its own effect. Every **backlog episode** (Normal, then Elevated/Critical, then Normal) is recorded with its duration, peak and **drain rate**: stacks cleared per second from the peak to the end.
+**On OG the engine reads `fUpdateBudgetMS` every frame**, according to the 1.10.163 decompilation ([ENGINE_NOTES.md](ENGINE_NOTES.md)), so raising it should work. An earlier version of this page concluded the opposite. How much it helps in game is still unmeasured, and another mod that writes the same setting may still win the race within a frame. That's why relief measures its own effect. Every **backlog episode** (Normal, then Elevated/Critical, then Normal) is recorded with its duration, peak and **drain rate**: stacks cleared per second from the peak to the end. Since 0.16.0 these count all running stacks, which include the suspended ones, so don't compare them with drain rates from older versions.
 
 ```
-Backlog relief (DryRun, Papyrus budget raised to 4.0/4.0 ms while Elevated or Critical, cap 60 s): 2 backlog episodes, longest 41.2 s, peak 1309 suspended stacks; budget would have been raised for 52.0 s in total
+Backlog relief (DryRun, Papyrus budget raised to 4.0/4.0 ms while Elevated or Critical, cap 60 s): 2 backlog episodes, longest 41.2 s, peak 1309 stacks; budget would have been raised for 52.0 s in total
   average drain rate 31 stacks/s over 2 episodes (compare DryRun vs Enforce sessions: faster = relief helps)
-  at +0.4 min: 41.2 s (Critical), 260 -> peak 1309 -> 180 suspended, drain 29/s, boost 41.2 s
+  at +0.4 min: 41.2 s (Critical), 260 -> peak 1309 -> 180 stacks, drain 29/s, boost 41.2 s
 ```
 
-The numbers above illustrate the format; they're not measured data. Run one session on `DryRun` and one on `Enforce`, loading the same save. If the drain rate on Enforce is clearly higher, relief works; if it's the same, the engine caches the setting and relief can stay Off.
+The numbers above illustrate the format; they're not measured data. Run one session on `DryRun` and one on `Enforce`, loading the same save. If the drain rate on Enforce is clearly higher, relief works; if it's the same, relief doesn't help and can stay Off.
 
 ## Phase 2e: rate limits for runaway scripts (implemented, opt-in)
 

@@ -76,19 +76,82 @@ namespace rff::f4se
 			return reinterpret_cast<std::uintptr_t>(col->typeDescriptor.get()) == expected.address();
 		}
 
+		// How an event would reach Papyrus.
+		enum class Reach
+		{
+			None,       // no script registered: the engine handler does nothing
+			Target,     // registered on the target itself
+			AliasOnly,  // only on a quest alias the target fills
+		};
+
+		constexpr std::size_t kMaxAliases = 64;  // a reference fills a handful at most
+
+		// Script handles of the quest aliases that hold the target. The engine handler
+		// looks these up after the target's own (docs/ENGINE_NOTES.md). Read under the
+		// alias array's own lock, and finished before the caller takes the handler's.
+		std::size_t AliasHandles(const RE::TESObjectREFR& target, const RE::BSScript::IVirtualMachine& vm, const RE::BSScript::IObjectHandlePolicy& policy,
+			std::array<std::uint64_t, kMaxAliases>& out)
+		{
+			if (REL::Module::IsNG()) {
+				return 0;  // only known for 1.10.163; elsewhere alias events stay uncounted and always pass
+			}
+			const auto* extras = target.extraList.get();
+			const auto* extra = extras ? extras->GetByType<RE::ExtraAliasInstanceArray>() : nullptr;
+			if (!extra) {
+				return 0;
+			}
+			static std::atomic<std::uint32_t> cachedType{ 0 };
+			auto type = cachedType.load(std::memory_order_relaxed);
+			if (type == 0) {
+				if (!vm.GetTypeIDForScriptObject("ReferenceAlias", type) || type == 0) {
+					return 0;
+				}
+				cachedType.store(type, std::memory_order_relaxed);
+			}
+			std::size_t n = 0;
+			// The engine locks this array the same way before calling back per alias.
+			const RE::BSAutoReadLock l{ const_cast<RE::BSReadWriteLock&>(extra->aliasArrayLock) };
+			for (const auto& instance : extra->aliasArray) {
+				if (instance.alias && n < out.size()) {
+					// A collection alias has the same kind of handle (quest + alias ID).
+					out[n++] = policy.GetHandleForObject(type, instance.alias);
+				}
+			}
+			return n;
+		}
+
 		template <class Map>
-		bool HasRegistration(RE::TESObjectREFR* target, RE::BSSpinLock& lock, Map& map)
+		Reach FindRegistration(RE::TESObjectREFR* target, RE::BSSpinLock& lock, Map& map)
 		{
 			auto* game = RE::GameVM::GetSingleton();
 			auto vm = game ? game->GetVM() : nullptr;
 			if (!target || !vm) {
-				return true;  // unknown: treat as deliverable (the gate's safe side)
+				return Reach::Target;  // unknown: treat as deliverable (the gate's safe side)
 			}
-			const auto handle = vm->GetObjectHandlePolicy().GetHandleForObject(static_cast<std::uint32_t>(target->GetFormType()), target);
+			auto& policy = vm->GetObjectHandlePolicy();
+			const auto handle = policy.GetHandleForObject(static_cast<std::uint32_t>(target->GetFormType()), target);
 			lock.lock();
 			const bool found = map.find(handle) != map.end();
+			const bool any = !map.empty();
 			lock.unlock();
-			return found;
+			if (found) {
+				return Reach::Target;
+			}
+			if (!any) {
+				return Reach::None;
+			}
+			std::array<std::uint64_t, kMaxAliases> aliases;
+			const auto n = AliasHandles(*target, *vm, policy, aliases);
+			if (n == 0) {
+				return Reach::None;
+			}
+			bool viaAlias = false;
+			lock.lock();
+			for (std::size_t i = 0; i < n && !viaAlias; ++i) {
+				viaAlias = map.find(aliases[i]) != map.end();
+			}
+			lock.unlock();
+			return viaAlias ? Reach::AliasOnly : Reach::None;
 		}
 
 		FormID IdOf(const RE::TESForm* f) { return f ? f->GetFormID() : 0; }
@@ -105,9 +168,9 @@ namespace rff::f4se
 			static FormID Target(const Event& e) { return IdOf(e.target.get()); }
 			static FormID Middle(const Event& e) { return e.magicEffectFormID; }
 			static FormID Actor(const Event& e) { return IdOf(e.caster.get()); }
-			static bool Deliverable(Handler& h, const Event& e)
+			static Reach Lookup(Handler& h, const Event& e)
 			{
-				return HasRegistration(e.target.get(), h.magicEffectApplyLock, h.magicEffectApplyEvents);
+				return FindRegistration(e.target.get(), h.magicEffectApplyLock, h.magicEffectApplyEvents);
 			}
 		};
 
@@ -131,7 +194,7 @@ namespace rff::f4se
 			static FormID Target(const Event& e) { return IdOf(e.target.get()); }
 			static FormID Middle(const Event& e) { return e.sourceFormID; }  // weapon or spell
 			static FormID Actor(const Event& e) { return IdOf(e.cause.get()); }
-			static bool Deliverable(Handler& h, const Event& e) { return HasRegistration(e.target.get(), h.hitLock, h.hitEvents); }
+			static Reach Lookup(Handler& h, const Event& e) { return FindRegistration(e.target.get(), h.hitLock, h.hitEvents); }
 		};
 
 		template <class Traits>
@@ -147,7 +210,11 @@ namespace rff::f4se
 						auto& gate = Traits::Gate();
 						auto& rt = GetRuntime();
 						const auto now = Clock::now();
-						const bool deliverable = Traits::Deliverable(*handler, e);
+						const auto reach = Traits::Lookup(*handler, e);
+						const bool deliverable = reach != Reach::None;
+						if (reach == Reach::AliasOnly) {
+							gate.NoteViaAlias();
+						}
 						if (Traits::Special(e)) {
 							gate.Bypass(deliverable);
 							(void)rt.Throttle().Admit(Traits::kGated, Traits::Target(e), deliverable, now, true);  // counted, never held back

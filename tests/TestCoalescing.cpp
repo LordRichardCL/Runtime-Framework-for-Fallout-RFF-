@@ -333,3 +333,20 @@ sHitCoalesceExcludeSources = Fallout4.esm|0x0000E1
 	CHECK_EQ(hit.Stats().wouldSuppress, 1u);
 	CHECK(rt.StabilizationReport().find("OnHit coalescing (DryRun") != std::string::npos);
 }
+
+TEST_CASE("Gate: events that reach scripts only through a quest alias are counted and coalesced")
+{
+	CoalescingGateConfig c;
+	c.mode = CoalesceMode::Enforce;
+	CoalescingGate g(c);
+	const auto t = Clock::now();
+	g.NoteViaAlias();
+	CHECK(g.Admit(1, 2, 3, true, t));
+	g.NoteViaAlias();
+	CHECK(!g.Admit(1, 2, 3, true, t));
+	CHECK_EQ(g.Stats().viaAlias, 2u);
+	CHECK(g.Report().find("2 reached scripts only through a quest alias") != std::string::npos);
+	CoalescingGate off(CoalescingGateConfig{});
+	off.NoteViaAlias();
+	CHECK_EQ(off.Stats().viaAlias, 0u);
+}

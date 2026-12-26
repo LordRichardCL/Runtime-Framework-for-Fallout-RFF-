@@ -136,7 +136,7 @@ namespace rff
 	}
 
 	void PapyrusMonitor::OnStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects,
-		TimePoint)
+		TimePoint now)
 	{
 		std::lock_guard lock(_mutex);
 		auto& s = _stats;
@@ -146,7 +146,30 @@ namespace rff
 		s.detachedObjects = detachedObjects;
 		s.peakSuspended = std::max(s.peakSuspended, suspended);
 		s.avgSuspended = s.samples == 0 ? static_cast<float>(suspended) : s.avgSuspended * 0.9f + static_cast<float>(suspended) * 0.1f;
+		s.peakRunning = std::max(s.peakRunning, running);
 		++s.samples;
+
+		// The game's own limits, on the raw counts like the engine. A gap between samples
+		// (loading, menus) counts as one frame, not as time spent over the limit.
+		const auto step = _lastSample == TimePoint{} || now <= _lastSample ? Duration::zero()
+																		   : std::min<Duration>(now - _lastSample, std::chrono::milliseconds(250));
+		_lastSample = std::max(_lastSample, now);
+		if (running > _cfg.limitRunning || suspended > _cfg.limitSuspended) {
+			_overFor += step;
+			_underFor = Duration::zero();
+			s.overGameLimitSeconds += std::chrono::duration<double>(step).count();
+			s.longestOverGameLimitSeconds = std::max(s.longestOverGameLimitSeconds, std::chrono::duration<double>(_overFor).count());
+			if (!s.overGameLimit && _overFor >= _cfg.limitEnter) {
+				s.overGameLimit = true;
+				++s.gameLimitEpisodes;
+			}
+		} else {
+			_underFor += step;
+			_overFor = Duration::zero();
+			if (_underFor >= _cfg.limitExit) {
+				s.overGameLimit = false;
+			}
+		}
 
 		// Hysteresis like BackpressureMonitor: rise immediately on the smoothed
 		// value, fall only once well below the threshold.
@@ -160,6 +183,9 @@ namespace rff
 			next = (s.level == LoadLevel::Critical && v > critical * 0.75f) ? LoadLevel::Critical : LoadLevel::Elevated;
 		} else if (v < elevated * 0.75f) {
 			next = LoadLevel::Normal;
+		}
+		if (_cfg.useGameLimits && s.overGameLimit && next == LoadLevel::Normal) {
+			next = LoadLevel::Elevated;
 		}
 		if (next != s.level) {
 			_activity = true;
@@ -307,6 +333,12 @@ namespace rff
 									"stack dumps {} | errors {} warnings {}\n",
 			LoadLevelName(s.level), s.running, s.suspended, s.avgSuspended, s.peakSuspended, s.pendingMessages, s.stackDumps, s.errors,
 			s.warnings);
+		if (s.gameLimitEpisodes > 0) {
+			r += std::format("Papyrus VM: over the game's own limit ({} running / {} suspended stacks) {} time(s), {:.1f} s in total, longest {:.1f} s "
+							 "without a break (the game dumps stacks after 5 s) | peak {} running{}\n",
+				_cfg.limitRunning, _cfg.limitSuspended, s.gameLimitEpisodes, s.overGameLimitSeconds, s.longestOverGameLimitSeconds, s.peakRunning,
+				s.overGameLimit ? " | OVER IT NOW" : "");
+		}
 		if (s.errors > 0) {
 			r += std::format("Papyrus VM: error rate {}/s now{}, peak {}/s{} | text analysed for {} of {} messages (cap per second protects the game)\n",
 				s.errorsPerSecond,

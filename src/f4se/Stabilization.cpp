@@ -98,7 +98,7 @@ namespace rff::f4se
 		vm->RegisterForLogEvent(&logs);
 		started = true;
 		const auto& c = GetRuntime().GetConfig().stabilization;
-		log::info("Stabilization: Papyrus monitor started (read-only; elevated at {} / critical at {} suspended stacks; feeds backpressure: {})",
-			c.elevatedSuspended, c.criticalSuspended, c.feedBackpressure);
+		log::info("Stabilization: Papyrus monitor started (read-only; elevated at {} / critical at {} suspended stacks, or over the game's own limit: {}; feeds backpressure: {})",
+			c.elevatedSuspended, c.criticalSuspended, c.useGameLimits, c.feedBackpressure);
 	}
 }

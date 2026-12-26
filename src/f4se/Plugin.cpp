@@ -237,10 +237,10 @@ namespace rff::f4se
 		log::info("Settings: indicator={} selfTestOnLoad={} eventSinks={} pollers={} papyrusDelivery={} trace='{}' ruleTriggers={}",
 			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
 			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
-		log::info("Settings: stabilization monitor={} (feeds backpressure: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} "
+		log::info("Settings: stabilization monitor={} (feeds backpressure: {}, game limits: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} "
 				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) runawayThrottle={} (avg {} errors/s over {} s, {:.1f}/s per target, re-flag known {}, remember across sessions {} ({} days), exclude '{}') analysisFile={} "
 				  "ignoreErrorScripts='{}'",
-			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.magicEffectCoalescing,
+			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.useGameLimits, config.stabilization.magicEffectCoalescing,
 			config.stabilization.hitCoalescing, config.stabilization.coalesceWhen, config.stabilization.backlogRelief,
 			config.stabilization.reliefUpdateBudgetMs, config.stabilization.reliefTaskletBudgetMs, config.stabilization.reliefMaxSeconds,
 			config.stabilization.runawayThrottle, config.stabilization.runawayErrorsPerSecond, config.stabilization.runawaySustainSeconds,

@@ -61,6 +61,7 @@ namespace rff
 		std::uint64_t wouldSuppress{ 0 };  // repeats DryRun would have suppressed (same rule as Enforce)
 		std::uint64_t passedNoLoad{ 0 };   // repeats passed because the VM was not under load (onlyUnderLoad)
 		std::uint64_t bypassed{ 0 };       // events the caller marked as never coalescable
+		std::uint64_t viaAlias{ 0 };       // deliverable only through a quest alias the target fills
 	};
 
 	class CoalescingGate
@@ -74,6 +75,9 @@ namespace rff
 		bool Admit(FormID target, FormID effect, FormID caster, bool deliverable, TimePoint now, bool underLoad = true);
 		// Counts an event that must always be delivered (e.g. a power or sneak attack hit).
 		void Bypass(bool deliverable = true) noexcept;
+
+		// Notes that the event being admitted reaches scripts only through a quest alias.
+		void NoteViaAlias() noexcept;
 
 		[[nodiscard]] CoalescingStats Stats() const;
 		[[nodiscard]] CoalesceMode Mode() const noexcept { return _cfg.mode; }

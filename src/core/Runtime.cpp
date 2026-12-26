@@ -47,7 +47,8 @@ namespace rff
 
 	PapyrusMonitorConfig MonitorConfigFrom(const Config::Stabilization& st)
 	{
-		return PapyrusMonitorConfig{ st.elevatedSuspended, st.criticalSuspended, 512, st.errorFloodPerSecond, IgnoreList(st.ignoreErrorScripts) };
+		return PapyrusMonitorConfig{ st.elevatedSuspended, st.criticalSuspended, 512, st.errorFloodPerSecond, IgnoreList(st.ignoreErrorScripts),
+			st.useGameLimits };
 	}
 
 	Runtime::Runtime(Config config) :
@@ -168,7 +169,7 @@ namespace rff
 				_storms.Tick(Clock::now());
 				_monitor.Tick(Clock::now());
 				// Stats events may stop while the VM is idle; make sure a boost still ends.
-				ApplyRelief(_relief.Observe(_monitor.Level(), _monitor.Stats().suspended, Clock::now()));
+				ApplyRelief(_relief.Observe(_monitor.Level(), _monitor.Stats().running, Clock::now()));
 				_throttle.Tick(Clock::now());
 			}
 			if (_config.stabilization.enableMonitor) {
@@ -520,6 +521,9 @@ namespace rff
 			return r;
 		}
 		r += _monitor.Report(15);
+		if (const auto budget = _services.vmTuning ? _services.vmTuning->PapyrusBudget() : std::string(); !budget.empty()) {
+			r += std::format("Papyrus VM: budget now {}\n", budget);
+		}
 		if (_relief.Mode() != CoalesceMode::Off) {
 			r += _relief.Report();
 		}
@@ -620,9 +624,26 @@ namespace rff
 			_backpressure->SetExternalLevel(after);
 		}
 		if (after != before) {
-			log::info("Stabilization: Papyrus VM load {} -> {} ({} suspended stacks)", LoadLevelName(before), LoadLevelName(after), suspended);
+			log::info("Stabilization: Papyrus VM load {} -> {} ({} running / {} suspended stacks{})", LoadLevelName(before), LoadLevelName(after), running, suspended,
+				_monitor.Stats().overGameLimit ? ", over the game's own limit" : "");
 		}
-		ApplyRelief(_relief.Observe(after, suspended, Clock::now()));
+		ApplyRelief(_relief.Observe(after, running, Clock::now()));
+		HoldRelief();
+	}
+
+	void Runtime::HoldRelief()
+	{
+		if (_relief.Mode() != CoalesceMode::Enforce || !_services.vmTuning || !_services.scheduler || !_relief.Boosted() ||
+			_reliefHoldPending.exchange(true)) {
+			return;
+		}
+		// Queued behind the raise, at most one per frame. After a restore it does nothing.
+		_services.scheduler->Post([this] {
+			_reliefHoldPending.store(false);
+			if (_relief.Boosted() && _relief.NoteHold(_services.vmTuning->HoldPapyrusBudget())) {
+				log::info("Stabilization: another mod changed the Papyrus budget while it was raised; raising it again whenever that happens");
+			}
+		});
 	}
 
 	void Runtime::ApplyRelief(ReliefAction action)
@@ -640,15 +661,15 @@ namespace rff
 			if (action == ReliefAction::Boost) {
 				std::string err;
 				if (_services.vmTuning->RaisePapyrusBudget(cfg.updateBudgetMs, cfg.taskletBudgetMs, err)) {
-					log::info("Stabilization: VM backed up ({} suspended stacks); Papyrus budget raised to {:.1f}/{:.1f} ms",
-						_monitor.Stats().suspended, cfg.updateBudgetMs, cfg.taskletBudgetMs);
+					log::info("Stabilization: VM backed up ({} running / {} suspended stacks); Papyrus budget raised to {:.1f}/{:.1f} ms",
+						_monitor.Stats().running, _monitor.Stats().suspended, cfg.updateBudgetMs, cfg.taskletBudgetMs);
 				} else {
 					log::info("Stabilization: backlog relief not acting ({}); measuring only", err);
 					_relief.NoteUnavailable(err);
 				}
 			} else {
 				_services.vmTuning->RestorePapyrusBudget();
-				log::info("Stabilization: Papyrus budget restored ({} suspended stacks)", _monitor.Stats().suspended);
+				log::info("Stabilization: Papyrus budget restored ({} running / {} suspended stacks)", _monitor.Stats().running, _monitor.Stats().suspended);
 			}
 		});
 	}
@@ -668,8 +689,8 @@ namespace rff
 			}
 		}
 		if (newDump) {
-			log::warn("Stabilization: Papyrus stack dump detected ({} suspended stacks); full report follows in ~3 s",
-				_monitor.Stats().suspended);
+			log::warn("Stabilization: Papyrus stack dump detected ({} running / {} suspended stacks); full report follows in ~3 s",
+				_monitor.Stats().running, _monitor.Stats().suspended);
 			// Give the VM time to log the dumped stacks, then write the full report.
 			// One report per dump, however many messages it spans.
 			if (_started && !_dumpReportPending.exchange(true)) {

@@ -104,6 +104,7 @@ namespace rff
 			// the stack dump hit at >1000. 100 flapped constantly; these mark real backlog.
 			std::uint32_t elevatedSuspended{ 250 };   // smoothed suspended stacks -> Elevated
 			std::uint32_t criticalSuspended{ 700 };   // ... -> Critical
+			bool useGameLimits{ true };               // also Elevated while over the game's own 200 running / 100 suspended
 			std::uint32_t errorFloodPerSecond{ 100 }; // Papyrus errors/s that mean a script is stuck in an error loop
 			bool feedBackpressure{ true };            // RFF throttles its own deliveries on real VM load
 			std::uint32_t reportIntervalSeconds{ 300 };// log a summary when something happened (0 = never)

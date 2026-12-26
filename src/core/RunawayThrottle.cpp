@@ -80,7 +80,7 @@ namespace rff
 
 	std::string RunawayThrottle::ABSettings() const
 	{
-		return std::format("{} errors/s over {} s, clear {:.0f} s, {:.2f}/s per target{}, all hits", _cfg.errorsPerSecond, WindowSeconds(), Secs(_cfg.clear),
+		return std::format("{} errors/s over {} s, clear {:.0f} s, {:.2f}/s per target{}, all hits and aliases", _cfg.errorsPerSecond, WindowSeconds(), Secs(_cfg.clear),
 			_cfg.perTargetPerSecond, _cfg.reflagKnown ? ", reflag known" : "");
 	}
 

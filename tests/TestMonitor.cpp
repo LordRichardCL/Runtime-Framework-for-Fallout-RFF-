@@ -96,6 +96,52 @@ TEST_CASE("Monitor: VM load levels from suspended stacks with hysteresis")
 	CHECK(m.Level() == LoadLevel::Normal);
 }
 
+TEST_CASE("Monitor: over the game's own limit counts as load, with debounce")
+{
+	const auto run = [](PapyrusMonitor& m, TimePoint& t, std::uint32_t running, std::uint32_t suspended, Duration d) {
+		for (const auto end = t + d; t < end;) {
+			t += 50ms;
+			m.OnStats(running, suspended, 0, 0, t);
+		}
+	};
+	PapyrusMonitor m({ 250, 700 });
+	auto t = Clock::now();
+	run(m, t, 200, 100, 3s);  // exactly at both limits: not over
+	CHECK(!m.Stats().overGameLimit);
+	run(m, t, 13318, 14, 900ms);  // a short spike is not load yet
+	CHECK(m.Level() == LoadLevel::Normal);
+	run(m, t, 13318, 14, 300ms);
+	CHECK(m.Stats().overGameLimit);
+	CHECK(m.Level() == LoadLevel::Elevated);
+	run(m, t, 50, 14, 1s);  // brief dip: still loaded
+	CHECK(m.Level() == LoadLevel::Elevated);
+	run(m, t, 50, 14, 1200ms);
+	CHECK(m.Level() == LoadLevel::Normal);
+	run(m, t, 150, 120, 1200ms);  // the suspended limit works too
+	CHECK(m.Level() == LoadLevel::Elevated);
+	run(m, t, 10, 5, 3s);
+	const auto s = m.Stats();
+	CHECK_EQ(s.gameLimitEpisodes, 2u);
+	CHECK_EQ(s.peakRunning, 13318u);
+	CHECK(s.longestOverGameLimitSeconds > 1.1 && s.longestOverGameLimitSeconds < 1.3);
+	CHECK(s.overGameLimitSeconds > 2.3 && s.overGameLimitSeconds < 2.5);
+
+	// A gap without samples (a loading screen) is not time over the limit.
+	PapyrusMonitor gap({ 250, 700 });
+	gap.OnStats(500, 5, 0, 0, t);
+	gap.OnStats(500, 5, 0, 0, t + 30s);
+	CHECK(gap.Level() == LoadLevel::Normal);
+
+	// Switched off: still measured, but the level only follows the suspended count.
+	const auto c = Config::FromIni(IniDocument::Parse("[Stabilization]\nbVMUseGameLimits = false\n"));
+	CHECK(Config{}.stabilization.useGameLimits);
+	PapyrusMonitor off(MonitorConfigFrom(c.stabilization));
+	auto t2 = t;
+	run(off, t2, 500, 5, 2s);
+	CHECK(off.Stats().overGameLimit);
+	CHECK(off.Level() == LoadLevel::Normal);
+}
+
 TEST_CASE("Monitor: tracked scripts are bounded")
 {
 	PapyrusMonitorConfig cfg;

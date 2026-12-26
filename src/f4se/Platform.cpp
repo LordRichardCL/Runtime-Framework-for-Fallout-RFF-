@@ -326,56 +326,76 @@ namespace rff::f4se
 		}
 	}
 
+	void VMTuning::ResolveLocked()
+	{
+		if (_resolved) {
+			return;
+		}
+		_resolved = true;
+		_update = FindPapyrusFloat("fUpdateBudgetMS:Papyrus");
+		_tasklet = FindPapyrusFloat("fExtraTaskletBudgetMS:Papyrus");
+	}
+
+	std::string VMTuning::PapyrusBudget()
+	{
+		std::lock_guard lock(_mutex);
+		ResolveLocked();
+		const auto show = [](const RE::Setting* s) { return s ? std::format("{:.2f}", s->GetFloat()) : std::string("not found"); };
+		return std::format("fUpdateBudgetMS={} fExtraTaskletBudgetMS={}{}", show(_update), show(_tasklet),
+			_updateSlot.Active() || _taskletSlot.Active() ? " (raised by backlog relief)" : "");
+	}
+
 	bool VMTuning::RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error)
 	{
-		if (!_resolved) {
-			_resolved = true;
-			_update = FindPapyrusFloat("fUpdateBudgetMS:Papyrus");
-			_tasklet = FindPapyrusFloat("fExtraTaskletBudgetMS:Papyrus");
-			if (_update) {
-				_origUpdate = _update->GetFloat();
-			}
-			if (_tasklet) {
-				_origTasklet = _tasklet->GetFloat();
-			}
-			log::info("Stabilization: Papyrus budget settings: fUpdateBudgetMS={} fExtraTaskletBudgetMS={}",
-				_update ? std::format("{:.2f}", _origUpdate) : std::string("not found"),
-				_tasklet ? std::format("{:.2f}", _origTasklet) : std::string("not found"));
-		}
+		std::lock_guard lock(_mutex);
+		ResolveLocked();
 		if (!_update && !_tasklet) {
 			error = "fUpdateBudgetMS:Papyrus / fExtraTaskletBudgetMS:Papyrus not found";
 			return false;
 		}
-		// Never lower what the user configured. If the user's own budget already
-		// meets the relief values, there is nothing to do: say so instead of claiming a raise.
-		const bool raisesUpdate = _update && updateMs > _origUpdate;
-		const bool raisesTasklet = _tasklet && taskletMs > _origTasklet;
-		if (!raisesUpdate && !raisesTasklet) {
+		const float update = _update ? _update->GetFloat() : 0.0f;
+		const float tasklet = _tasklet ? _tasklet->GetFloat() : 0.0f;
+		// Never lower what is set now. If it already meets the relief values, there is
+		// nothing to do: say so instead of claiming a raise.
+		if (!(_update && updateMs > update) && !(_tasklet && taskletMs > tasklet)) {
 			error = std::format("your [Papyrus] budget is already {:.1f}/{:.1f} ms, at or above the relief values {:.1f}/{:.1f} ms; nothing to raise",
-				_origUpdate, _origTasklet, updateMs, taskletMs);
+				update, tasklet, updateMs, taskletMs);
 			return false;
 		}
+		log::info("Stabilization: Papyrus budget before the raise: {:.2f}/{:.2f} ms", update, tasklet);
 		if (_update) {
-			_update->SetFloat(std::max(_origUpdate, updateMs));
+			_update->SetFloat(_updateSlot.Raise(update, updateMs));
 		}
 		if (_tasklet) {
-			_tasklet->SetFloat(std::max(_origTasklet, taskletMs));
+			_tasklet->SetFloat(_taskletSlot.Raise(tasklet, taskletMs));
 		}
-		_raised = true;
 		return true;
+	}
+
+	bool VMTuning::HoldPapyrusBudget()
+	{
+		std::lock_guard lock(_mutex);
+		bool changed = false;
+		const auto hold = [&](RE::Setting* s, BudgetSlot& slot) {
+			if (const auto v = s ? slot.Hold(s->GetFloat()) : std::nullopt) {
+				s->SetFloat(*v);
+				changed = true;
+			}
+		};
+		hold(_update, _updateSlot);
+		hold(_tasklet, _taskletSlot);
+		return changed;
 	}
 
 	void VMTuning::RestorePapyrusBudget()
 	{
-		if (!_raised) {
-			return;
-		}
-		if (_update) {
-			_update->SetFloat(_origUpdate);
-		}
-		if (_tasklet) {
-			_tasklet->SetFloat(_origTasklet);
-		}
-		_raised = false;
+		std::lock_guard lock(_mutex);
+		const auto restore = [](RE::Setting* s, BudgetSlot& slot) {
+			if (const auto v = s ? slot.Restore(s->GetFloat()) : std::nullopt) {
+				s->SetFloat(*v);
+			}
+		};
+		restore(_update, _updateSlot);
+		restore(_tasklet, _taskletSlot);
 	}
 }

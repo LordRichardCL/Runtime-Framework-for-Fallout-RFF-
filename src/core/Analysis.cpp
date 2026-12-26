@@ -77,6 +77,11 @@ namespace rff
 			vm.emplace_back("suspended", json::Num(st.suspended));
 			vm.emplace_back("avgSuspended", json::Num(st.avgSuspended));
 			vm.emplace_back("peakSuspended", json::Num(st.peakSuspended));
+			vm.emplace_back("peakRunning", json::Num(st.peakRunning));
+			vm.emplace_back("overGameLimit", json::Value(st.overGameLimit));
+			vm.emplace_back("gameLimitEpisodes", json::Num(static_cast<double>(st.gameLimitEpisodes)));
+			vm.emplace_back("overGameLimitSeconds", json::Num(st.overGameLimitSeconds));
+			vm.emplace_back("longestOverGameLimitSeconds", json::Num(st.longestOverGameLimitSeconds));
 			vm.emplace_back("pendingMessages", json::Num(st.pendingMessages));
 			vm.emplace_back("stackDumps", json::Num(static_cast<double>(st.stackDumps)));
 			vm.emplace_back("lastDumpMessage", json::Str(st.lastDumpMessage));

@@ -115,6 +115,15 @@ namespace rff
 		++_stats.bypassed;
 	}
 
+	void CoalescingGate::NoteViaAlias() noexcept
+	{
+		if (_cfg.mode == CoalesceMode::Off) {
+			return;
+		}
+		std::lock_guard lock(_mutex);
+		++_stats.viaAlias;
+	}
+
 	CoalescingStats CoalescingGate::Stats() const
 	{
 		std::lock_guard lock(_mutex);
@@ -151,6 +160,9 @@ namespace rff
 		}
 		if (s.bypassed) {
 			extra += std::format(", {} never coalesced (special)", s.bypassed);
+		}
+		if (s.viaAlias) {
+			extra += std::format(", {} reached scripts only through a quest alias", s.viaAlias);
 		}
 		std::string r = std::format("{} coalescing ({}{}, {} ms window): {} events, {} reached Papyrus ({:.1f}%), {} repeats in window ({:.1f}% of Papyrus deliveries), {} {}{}\n",
 			_cfg.label, CoalesceModeName(_cfg.mode), _cfg.onlyUnderLoad ? ", only under VM load" : "",

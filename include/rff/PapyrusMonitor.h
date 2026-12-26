@@ -31,16 +31,29 @@ namespace rff
 		// Scripts whose errors are known and accepted: still reported, but excluded
 		// from the error rate that decides a flood. Case-insensitive; "Prefix*" matches a prefix.
 		std::vector<std::string> ignoredScripts;
+		// The game's own limits (docs/ENGINE_NOTES.md): above either one the engine treats
+		// its VM as overstressed, and dumps stacks after 5 s. Being over for limitEnter in a
+		// row makes the level at least Elevated, until it has been under for limitExit.
+		bool useGameLimits{ true };
+		std::uint32_t limitRunning{ 200 };
+		std::uint32_t limitSuspended{ 100 };
+		Duration limitEnter{ std::chrono::seconds(1) };
+		Duration limitExit{ std::chrono::seconds(2) };
 	};
 
 	struct VMStatsSnapshot
 	{
-		std::uint32_t running{ 0 };
+		std::uint32_t running{ 0 };         // every live stack, suspended ones included
 		std::uint32_t suspended{ 0 };
 		std::uint32_t pendingMessages{ 0 };
 		std::uint32_t detachedObjects{ 0 };
 		std::uint32_t peakSuspended{ 0 };   // since start / reset
+		std::uint32_t peakRunning{ 0 };
 		float avgSuspended{ 0.0f };         // smoothed
+		bool overGameLimit{ false };        // over the game's own limit (debounced)
+		std::uint64_t gameLimitEpisodes{ 0 };
+		double overGameLimitSeconds{ 0.0 };         // total time over it
+		double longestOverGameLimitSeconds{ 0.0 };  // longest unbroken stretch (the game dumps after 5 s)
 		std::uint64_t samples{ 0 };
 		std::uint64_t stackDumps{ 0 };
 		std::uint64_t errors{ 0 };
@@ -121,6 +134,9 @@ namespace rff
 		bool _activity{ false };
 		bool _inDump{ false };  // following log messages belong to a stack dump
 		TimePoint _dumpUntil{};
+		TimePoint _lastSample{};
+		Duration _overFor{};   // unbroken time over / under the game's limit
+		Duration _underFor{};
 		TimePoint _rateWindow{};
 		std::uint32_t _errorsThisSecond{ 0 };
 		std::uint32_t _parsedErrorsThisSecond{ 0 };

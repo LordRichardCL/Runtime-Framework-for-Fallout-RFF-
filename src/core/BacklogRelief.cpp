@@ -14,13 +14,41 @@ namespace rff
 	double BacklogEpisode::DrainRate() const
 	{
 		const double s = Secs(end - peakAt);
-		if (s < 0.5 || peakSuspended <= endSuspended) {
+		if (s < 0.5 || peakStacks <= endStacks) {
 			return 0.0;
 		}
-		return static_cast<double>(peakSuspended - endSuspended) / s;
+		return static_cast<double>(peakStacks - endStacks) / s;
 	}
 
-	ReliefAction BacklogRelief::Observe(LoadLevel level, std::uint32_t suspended, TimePoint now)
+	float BudgetSlot::Raise(float current, float want) noexcept
+	{
+		_original = current;
+		_want = want;
+		_ours = std::max(current, want);
+		_active = true;
+		return _ours;
+	}
+
+	std::optional<float> BudgetSlot::Hold(float current) noexcept
+	{
+		if (!_active || current == _ours) {
+			return std::nullopt;
+		}
+		_original = current;
+		_ours = std::max(current, _want);
+		return _ours;
+	}
+
+	std::optional<float> BudgetSlot::Restore(float current) noexcept
+	{
+		if (!_active) {
+			return std::nullopt;
+		}
+		_active = false;
+		return current == _ours ? std::optional(_original) : std::nullopt;
+	}
+
+	ReliefAction BacklogRelief::Observe(LoadLevel level, std::uint32_t stacks, TimePoint now)
 	{
 		if (_cfg.mode == CoalesceMode::Off) {
 			return ReliefAction::None;
@@ -36,15 +64,15 @@ namespace rff
 			_inEpisode = true;
 			_current = {};
 			_current.start = _current.end = _current.peakAt = now;
-			_current.startSuspended = _current.peakSuspended = suspended;
+			_current.startStacks = _current.peakStacks = stacks;
 			++_stats.episodes;
 		}
 		if (_inEpisode) {
 			_current.end = now;
-			_current.endSuspended = suspended;
+			_current.endStacks = stacks;
 			_current.critical |= level == LoadLevel::Critical;
-			if (suspended > _current.peakSuspended) {
-				_current.peakSuspended = suspended;
+			if (stacks > _current.peakStacks) {
+				_current.peakStacks = stacks;
 				_current.peakAt = now;
 			}
 		}
@@ -70,19 +98,19 @@ namespace rff
 		}
 
 		if (!loaded && _inEpisode) {
-			CloseEpisode(now, suspended);
+			CloseEpisode(now, stacks);
 		}
 		return action;
 	}
 
-	void BacklogRelief::CloseEpisode(TimePoint now, std::uint32_t suspended)
+	void BacklogRelief::CloseEpisode(TimePoint now, std::uint32_t stacks)
 	{
 		_inEpisode = false;
 		_current.end = now;
-		_current.endSuspended = suspended;
+		_current.endStacks = stacks;
 		_current.ongoing = false;
 		_stats.longestSeconds = std::max(_stats.longestSeconds, _current.Seconds());
-		_stats.peakSuspended = std::max(_stats.peakSuspended, _current.peakSuspended);
+		_stats.peakStacks = std::max(_stats.peakStacks, _current.peakStacks);
 		if (const double d = _current.DrainRate(); d > 0.0) {
 			_stats.drainRateSum += d;
 			++_stats.drainSamples;
@@ -91,6 +119,13 @@ namespace rff
 		while (_recent.size() > kRecentEpisodes) {
 			_recent.pop_front();
 		}
+	}
+
+	bool BacklogRelief::NoteHold(bool overwritten)
+	{
+		std::lock_guard lock(_mutex);
+		++_stats.holdChecks;
+		return overwritten && ++_stats.holdOverwritten == 1;
 	}
 
 	bool BacklogRelief::Boosted() const
@@ -129,16 +164,21 @@ namespace rff
 		if (_boosted) {
 			boosted += Secs(_current.end - _boostStart);
 		}
-		r += std::format("{} backlog episodes, longest {:.1f} s, peak {} suspended stacks; budget {} {:.1f} s in total{}\n", _stats.episodes,
-			std::max(_stats.longestSeconds, _inEpisode ? _current.Seconds() : 0.0), std::max(_stats.peakSuspended, _current.peakSuspended),
+		r += std::format("{} backlog episodes, longest {:.1f} s, peak {} stacks; budget {} {:.1f} s in total{}\n", _stats.episodes,
+			std::max(_stats.longestSeconds, _inEpisode ? _current.Seconds() : 0.0), std::max(_stats.peakStacks, _current.peakStacks),
 			enforce ? "raised for" : "would have been raised for", boosted, _stats.capped ? std::format(" ({} hit the cap)", _stats.capped) : std::string());
 		if (_stats.drainSamples) {
 			r += std::format("  average drain rate {:.0f} stacks/s over {} episodes (compare DryRun vs Enforce sessions: faster = relief helps)\n",
 				_stats.drainRateSum / static_cast<double>(_stats.drainSamples), _stats.drainSamples);
 		}
+		if (_stats.holdOverwritten) {
+			r += std::format("  another mod changed the budget while it was raised, in {} of {} checks; RFF raised it again each time{}\n", _stats.holdOverwritten,
+				_stats.holdChecks,
+				_stats.holdOverwritten * 2 > _stats.holdChecks ? " (it keeps happening, so relief may have little effect: set the budget in that mod instead)" : "");
+		}
 		auto line = [&](const BacklogEpisode& e) {
-			r += std::format("  at +{:.1f} min: {:.1f} s{}, {} -> peak {} -> {} suspended, drain {:.0f}/s, boost {:.1f} s{}{}\n",
-				Secs(e.start - _origin) / 60.0, e.Seconds(), e.critical ? " (Critical)" : "", e.startSuspended, e.peakSuspended, e.endSuspended,
+			r += std::format("  at +{:.1f} min: {:.1f} s{}, {} -> peak {} -> {} stacks, drain {:.0f}/s, boost {:.1f} s{}{}\n",
+				Secs(e.start - _origin) / 60.0, e.Seconds(), e.critical ? " (Critical)" : "", e.startStacks, e.peakStacks, e.endStacks,
 				e.DrainRate(), Secs(e.boosted), e.capped ? " (capped)" : "", e.ongoing ? " [ongoing]" : "");
 		};
 		for (const auto& e : _recent) {

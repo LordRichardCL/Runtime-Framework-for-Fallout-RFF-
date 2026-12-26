@@ -208,6 +208,7 @@ namespace rff
 		st.elevatedSuspended = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iVMElevatedSuspended", st.elevatedSuspended), 1, 100000);
 		st.criticalSuspended = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iVMCriticalSuspended", st.criticalSuspended),
 			st.elevatedSuspended + 1, 1000000);
+		st.useGameLimits = ini.GetBool("Stabilization", "bVMUseGameLimits", st.useGameLimits);
 		st.errorFloodPerSecond = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iErrorFloodPerSecond", st.errorFloodPerSecond), 1, 1000000);
 		st.feedBackpressure = ini.GetBool("Stabilization", "bFeedBackpressure", st.feedBackpressure);
 		st.reportIntervalSeconds = Clamped<std::uint32_t>(ini.GetInt("Stabilization", "iReportIntervalSeconds", st.reportIntervalSeconds), 0, 86400);
