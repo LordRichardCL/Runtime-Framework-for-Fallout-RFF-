@@ -20,6 +20,7 @@
 
 namespace rff
 {
+	class BacklogCensus;
 	class PapyrusMonitor;
 	class StormDetector;
 	class RunawayThrottle;
@@ -32,6 +33,7 @@ namespace rff
 		const PapyrusMonitor* monitor{ nullptr };
 		const StormDetector* storms{ nullptr };
 		const RunawayThrottle* throttle{ nullptr };  // nullptr or Off: section omitted
+		const BacklogCensus* census{ nullptr };      // nullptr or no samples: section omitted
 		std::function<std::string(FormID)> pluginOf;  // FormID -> plugin file ("" if unknown)
 		std::int64_t sessionStartUnix{ 0 };
 		std::int64_t nowUnix{ 0 };

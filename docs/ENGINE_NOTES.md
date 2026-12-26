@@ -20,6 +20,10 @@ How the game's Papyrus VM and combat events behave, for the parts RFF depends on
 | `fUpdateBudgetMS:Papyrus` is read **every frame**; only the 0.1-10 ms clamp and the log line happen once, at startup. *The startup log line matches; the per-frame read is from the code only* | `GameVM::Update` `0x141372150`, constructor `0x141370d60` | Backlog relief changes the right setting (its effect in game is still untested) |
 | `fExtraTaskletBudgetMS:Papyrus` is also read at each use, not copied at startup | `0x1413723b0`, passed to `VirtualMachine::UpdateTasklets` `0x142731ec0` | Same |
 | The frame budget is split: 45% new calls, 40% resuming suspended stacks, the rest cleanup | `VirtualMachine::Update` `0x1427317c0` | |
+| New script calls (events included) and results going back to a script wait in one queue of **1,024 entries**, guarded by a lock. The rest go to an overflow list | `QueueFunctionCall` `0x14273db60` | The backlog census (0.18.0) reads both |
+| The overflow list is only served once the queue is **empty**, and then **newest first**. Nothing moves entries back into the queue | `PopNextFunctionMessage` `0x142743240` | In a big backlog, some events wait until the very end and scripts see them out of order. The census shows how often that happens |
+| Each waiting call keeps its script type and function name until it's served; there is one class for it | `RawFuncCallQuery`, vtable `0x14307d560` | Naming the scripts behind a backlog without a stack dump |
+| `StatsEvent`'s message count is the number of entries waiting in both | `VirtualMachine::Update` `0x1427317c0` | Tells the census when to look |
 
 ## OnHit and OnMagicEffectApply
 

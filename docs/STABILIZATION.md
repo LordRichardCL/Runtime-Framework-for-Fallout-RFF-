@@ -27,6 +27,25 @@ What it does with that:
   - periodic `Stabilization:` summaries in the log;
   - a section in `GetDiagnostics()`.
 
+### Backlog census (0.18.0)
+
+`StatsEvent` says how many calls wait, not whose. While the VM is backed up (Elevated or Critical, with at least 100 calls waiting), RFF looks at the game's own queue of waiting calls every 2 s and counts them per script and function:
+
+```
+Backlog census: 14 look(s) at the waiting script calls while the VM was backed up; most at once 12804
+  up to 11780 were past the game's 1024-call queue (in 9 of 14 looks); the game answers those last, newest first
+  what waits: OnHit 71%, OnTimer 12%, results on their way back to a script 9%
+   64.2%  SomeMod:CombatScript.OnHit  (at most 8112 at once, in 14 look(s))
+```
+
+(The numbers above are an example.) A high `OnHit` share means the hit coalescing and throttle modes have something to gain; a high share of timers or custom functions means they don't.
+
+- **Read-only.** It takes the same two locks as the game, in the same order, counts, and lets go. It allocates and logs nothing while holding them, and gives up if the VM is busy.
+- **Bounded.** At most about 4,100 entries per look (larger backlogs are sampled evenly), and never more than 0.1% of the time.
+- **1.10.163 only.** Elsewhere the report says it's not available.
+- **It covers waiting calls**, not scripts that are already running or suspended in the middle of a function.
+- `bBacklogCensus = false` turns it off.
+
 **Safety properties:**
 
 - It doesn't change script execution.

@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "rff/BacklogCensus.h"  // WaitingCallSample
 #include "rff/Event.h"
 #include "rff/Types.h"
 
@@ -147,6 +148,22 @@ namespace rff
 		virtual void RestorePapyrusBudget() = 0;
 	};
 
+	enum class VMInspectResult : std::uint8_t
+	{
+		Ok,
+		Busy,        // the VM was using its queue; try again later
+		Unavailable  // never works here (see the reason)
+	};
+
+	// Read-only look inside the Papyrus VM (main thread).
+	class IVMInspector
+	{
+	public:
+		virtual ~IVMInspector() = default;
+		// Counts the calls waiting in the VM's queue per script and function.
+		virtual VMInspectResult ReadWaitingCalls(WaitingCallSample& out, std::string& error) = 0;
+	};
+
 	// Everything the runtime needs from its host.
 	struct PlatformServices
 	{
@@ -155,5 +172,6 @@ namespace rff
 		IFormResolver* forms{ nullptr };
 		IWorldProvider* world{ nullptr };
 		IVMTuning* vmTuning{ nullptr };  // optional
+		IVMInspector* vmInspector{ nullptr };  // optional
 	};
 }

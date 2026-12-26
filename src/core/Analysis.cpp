@@ -9,6 +9,7 @@
 #include <sstream>
 #include <system_error>
 
+#include "rff/BacklogCensus.h"
 #include "rff/Event.h"
 #include "rff/PapyrusMonitor.h"
 #include "rff/RunawayThrottle.h"
@@ -148,6 +149,40 @@ namespace rff
 			s.emplace_back("stormSeconds", json::Num(static_cast<double>(src.storms->StormWindows())));
 			s.emplace_back("top", json::Value(std::move(storms)));
 			root.emplace_back("storms", json::Value(std::move(s)));
+		}
+
+		if (src.census) {
+			if (const auto st = src.census->Stats(); st.samples > 0) {
+				json::Object b;
+				b.emplace_back("samples", json::Num(static_cast<double>(st.samples)));
+				b.emplace_back("waiting", json::Num(static_cast<double>(st.waiting)));
+				b.emplace_back("returns", json::Num(static_cast<double>(st.returns)));
+				b.emplace_back("unnamed", json::Num(static_cast<double>(st.unnamed)));
+				b.emplace_back("peakWaiting", json::Num(st.peakTotal));
+				b.emplace_back("peakOverflow", json::Num(st.peakOverflow));
+				b.emplace_back("samplesWithOverflow", json::Num(static_cast<double>(st.samplesWithOverflow)));
+				b.emplace_back("maxLockedMs", json::Num(st.maxLockedMs));
+				json::Array functions;
+				for (const auto& e : src.census->TopFunctions(src.topScripts)) {
+					json::Object o;
+					o.emplace_back("function", json::Str(e.function));
+					o.emplace_back("waiting", json::Num(static_cast<double>(e.waiting)));
+					functions.emplace_back(std::move(o));
+				}
+				b.emplace_back("functions", json::Value(std::move(functions)));
+				json::Array calls;
+				for (const auto& e : src.census->Top(src.topScripts)) {
+					json::Object o;
+					o.emplace_back("script", json::Str(e.script));
+					o.emplace_back("function", json::Str(e.function));
+					o.emplace_back("waiting", json::Num(static_cast<double>(e.waiting)));
+					o.emplace_back("peak", json::Num(e.peak));
+					o.emplace_back("samples", json::Num(e.samples));
+					calls.emplace_back(std::move(o));
+				}
+				b.emplace_back("calls", json::Value(std::move(calls)));
+				root.emplace_back("backlog", json::Value(std::move(b)));
+			}
 		}
 
 		if (src.throttle && src.throttle->Mode() != CoalesceMode::Off) {

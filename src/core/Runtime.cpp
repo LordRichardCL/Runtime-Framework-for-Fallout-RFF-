@@ -534,6 +534,7 @@ namespace rff
 		if (const auto budget = _services.vmTuning ? _services.vmTuning->PapyrusBudget() : std::string(); !budget.empty()) {
 			r += std::format("Papyrus VM: budget now {}\n", budget);
 		}
+		r += _census.Report();
 		if (_relief.Mode() != CoalesceMode::Off) {
 			r += _relief.Report();
 		}
@@ -557,6 +558,7 @@ namespace rff
 		src.monitor = &_monitor;
 		src.storms = _config.stabilization.stormDryRun ? &_storms : nullptr;
 		src.throttle = &_throttle;
+		src.census = &_census;
 		if (_services.forms) {
 			src.pluginOf = [forms = _services.forms](FormID id) { return forms->PluginNameOf(id).value_or(std::string()); };
 		}
@@ -659,12 +661,35 @@ namespace rff
 		}
 		ApplyRelief(_relief.Observe(after, running, Clock::now()));
 		HoldRelief();
+		TakeCensus(after, pendingMessages);
 		if (_services.vmTuning) {
 			const auto second = std::chrono::duration_cast<std::chrono::seconds>(Clock::now().time_since_epoch()).count();
 			if (_budgetSampleSecond.exchange(second) != second) {
 				_services.vmTuning->SamplePapyrusBudget();
 			}
 		}
+	}
+
+	void Runtime::TakeCensus(LoadLevel level, std::uint32_t waiting)
+	{
+		if (!_config.stabilization.backlogCensus || !_services.vmInspector || !_census.Claim(level, waiting, Clock::now())) {
+			return;
+		}
+		RunOnMainThreadOnce(&_census, [this] {
+			WaitingCallSample sample;
+			std::string err;
+			switch (_services.vmInspector->ReadWaitingCalls(sample, err)) {
+			case VMInspectResult::Ok:
+				_census.Add(sample, Clock::now());
+				break;
+			case VMInspectResult::Busy:
+				break;
+			case VMInspectResult::Unavailable:
+				log::info("Stabilization: backlog census not available ({})", err);
+				_census.NoteUnavailable(std::move(err));
+				break;
+			}
+		});
 	}
 
 	void Runtime::HoldRelief()

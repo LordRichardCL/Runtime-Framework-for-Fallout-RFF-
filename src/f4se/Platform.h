@@ -56,6 +56,13 @@ namespace rff::f4se
 		float _highest{ 0.0f };
 	};
 
+	// Backlog census (VMInspector.cpp).
+	class VMInspector final : public IVMInspector
+	{
+	public:
+		VMInspectResult ReadWaitingCalls(WaitingCallSample& out, std::string& error) override;
+	};
+
 	class WorldProvider final : public IWorldProvider
 	{
 	public:

@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "rff/Caches.h"
+#include "rff/BacklogCensus.h"
 #include "rff/BacklogRelief.h"
 #include "rff/RunawayThrottle.h"
 #include "rff/CoalescingGate.h"
@@ -107,6 +108,7 @@ namespace rff
 		PapyrusMonitor& Monitor() noexcept { return _monitor; }
 		StormDetector& Storms() noexcept { return _storms; }
 		BacklogRelief& Relief() noexcept { return _relief; }
+		BacklogCensus& Census() noexcept { return _census; }
 		RunawayThrottle& Throttle() noexcept { return _throttle; }
 		// Phase 2 OnMagicEffectApply gate (mode from [Stabilization] sMagicEffectCoalescing;
 		// exclusions are resolved in OnDataLoaded).
@@ -211,7 +213,9 @@ namespace rff
 		PapyrusMonitor _monitor;
 		StormDetector _storms;
 		BacklogRelief _relief;
+		BacklogCensus _census;
 		RunawayThrottle _throttle;
+		void TakeCensus(LoadLevel level, std::uint32_t waiting);
 		void ApplyRelief(ReliefAction action);
 		void HoldRelief();  // re-applies a raised budget that another mod changed
 		std::atomic<bool> _reliefHoldPending{ false };

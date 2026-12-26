@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(RuntimeFramework VERSION 0.17.0 LANGUAGES CXX)
+project(RuntimeFramework VERSION 0.18.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ add_library(rff_core STATIC
 	src/core/PapyrusMonitor.cpp
 	src/core/StormDetector.cpp
 	src/core/Analysis.cpp
+	src/core/BacklogCensus.cpp
 	src/core/BacklogRelief.cpp
 	src/core/RunawayThrottle.cpp
 	src/core/CoalescingGate.cpp
@@ -68,6 +69,7 @@ if(RFF_BUILD_TESTS)
 		tests/TestMonitor.cpp
 		tests/TestCoalescing.cpp
 		tests/TestRelief.cpp
+		tests/TestCensus.cpp
 		tests/TestThrottle.cpp
 		tests/TestAnalysis.cpp
 	)
