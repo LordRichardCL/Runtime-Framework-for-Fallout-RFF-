@@ -36,6 +36,41 @@ namespace rff
 		float updateBudgetMs{ 4.0f };   // fUpdateBudgetMS while boosted (game default 1.2)
 		float taskletBudgetMs{ 4.0f };  // fExtraTaskletBudgetMS while boosted (game default 1.2)
 		Duration maxBoost{ std::chrono::seconds(60) };
+		// sBacklogRelief = Alternate: a built-in A/B. Mode is Enforce, but some backlogs are
+		// left alone (whichever kind has fewer measurements goes next), to compare them.
+		bool alternate{ false };
+	};
+
+	// How fast backlogs cleared, for one side of the A/B: from the peak to half of it.
+	struct ReliefTally
+	{
+		std::uint32_t episodes{ 0 };
+		double stacks{ 0.0 };   // cleared
+		double seconds{ 0.0 };  // taken
+		double peaks{ 0.0 };    // sum of the peaks
+
+		[[nodiscard]] double Rate() const noexcept { return seconds > 0.0 ? stacks / seconds : 0.0; }
+		[[nodiscard]] double AvgPeak() const noexcept { return episodes ? peaks / episodes : 0.0; }
+		friend bool operator==(const ReliefTally&, const ReliefTally&) = default;
+	};
+
+	// The Alternate A/B, added up over sessions (a session often has only one or two backlogs).
+	struct ReliefABTotals
+	{
+		static constexpr std::uint32_t kMinEpisodes = 5;   // per side, before a verdict
+		static constexpr double kClearDifference = 0.2;    // 20% faster or slower
+		static constexpr double kMaxPeakRatio = 2.0;       // sides with very different backlogs can't be compared
+
+		std::string settings;  // totals only add up under the same settings
+		std::uint32_t sessions{ 0 };
+		ReliefTally raised;
+		ReliefTally notRaised;
+
+		[[nodiscard]] bool Empty() const noexcept { return raised.episodes == 0 && notRaised.episodes == 0; }
+		[[nodiscard]] std::string Verdict() const;
+		[[nodiscard]] std::string ToJson() const;
+		// Empty totals if the text isn't usable.
+		[[nodiscard]] static ReliefABTotals FromJson(const std::string& text);
 	};
 
 	// One budget setting that another mod may also write while the game runs (e.g. one
@@ -76,6 +111,9 @@ namespace rff
 		std::uint32_t peakStacks{ 0 };
 		std::uint32_t endStacks{ 0 };
 		Duration boosted{};          // time the budget was (or in DryRun would have been) raised
+		bool enforced{ false };      // the budget really was raised (always false in DryRun)
+		TimePoint halfAt{};          // first sample at or below half the peak (unset if never)
+		std::uint32_t halfStacks{ 0 };
 		bool capped{ false };        // the boost hit maxBoost
 		bool critical{ false };      // reached Critical
 		bool ongoing{ true };
@@ -112,9 +150,13 @@ namespace rff
 
 		[[nodiscard]] CoalesceMode Mode() const noexcept { return _cfg.mode; }
 		[[nodiscard]] const BacklogReliefConfig& Config() const noexcept { return _cfg; }
-		[[nodiscard]] bool Boosted() const;
+		[[nodiscard]] bool Boosted() const;  // the budget is raised now (never in DryRun)
 		[[nodiscard]] BacklogReliefStats Stats() const;
 		[[nodiscard]] std::string Report() const;
+		[[nodiscard]] bool Alternating() const noexcept { return _cfg.alternate; }
+		[[nodiscard]] ReliefABTotals ABTotals() const;  // earlier sessions + this one
+		// Totals from earlier sessions. False (and ignored) if measured with other settings.
+		bool RememberAB(const ReliefABTotals& earlier);
 		// Records that the platform could not apply a boost (setting missing etc.).
 		void NoteUnavailable(std::string reason);
 
@@ -131,5 +173,10 @@ namespace rff
 		std::deque<BacklogEpisode> _recent;  // last few finished episodes
 		BacklogReliefStats _stats;
 		std::string _unavailable;
+		[[nodiscard]] std::string ABSettings() const;
+		[[nodiscard]] ReliefABTotals ABTotalsLocked() const;
+		ReliefABTotals _abEarlier;
+		ReliefTally _abRaised;     // this session
+		ReliefTally _abNotRaised;
 	};
 }

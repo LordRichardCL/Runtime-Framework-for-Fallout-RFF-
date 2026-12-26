@@ -1,6 +1,8 @@
 #include "Fakes.h"
 #include "Test.h"
 
+#include <filesystem>
+#include <fstream>
 #include <thread>
 #include <utility>
 
@@ -48,6 +50,8 @@ namespace
 			++holds;
 			return std::exchange(otherModWrote, false);
 		}
+		void SamplePapyrusBudget() override { ++samples; }
+		int samples{ 0 };
 		std::string PapyrusBudget() override { return raised ? "raised" : "normal"; }
 		bool otherModWrote{ false };
 		int holds{ 0 };
@@ -234,4 +238,122 @@ TEST_CASE("Relief: runtime relieves a running-stack backlog and holds the budget
 	CHECK(rep.find("peak 5000 stacks") != std::string::npos);
 	CHECK(rep.find("budget now raised") != std::string::npos);
 	CHECK(rep.find("over the game's own limit (200 running / 100 suspended stacks) 1 time(s)") != std::string::npos);
+}
+
+namespace
+{
+	// One backlog: rises to `peak`, halves `half` later, then clears. Returns whether it was relieved.
+	bool Backlog(BacklogRelief& r, TimePoint& t, std::uint32_t peak, Duration half)
+	{
+		t += 60s;
+		const bool raised = r.Observe(LoadLevel::Elevated, peak, t) == ReliefAction::Boost;
+		CHECK_EQ(r.Boosted(), raised);
+		r.Observe(LoadLevel::Elevated, peak / 2 + 1, t + half / 2);
+		r.Observe(LoadLevel::Elevated, peak / 2, t + half);
+		const auto end = r.Observe(LoadLevel::Normal, 10, t + half + 2s);  // the slow tail doesn't count
+		CHECK(end == (raised ? ReliefAction::Restore : ReliefAction::None));
+		return raised;
+	}
+
+	BacklogRelief Alternating()
+	{
+		BacklogReliefConfig c;
+		c.mode = CoalesceMode::Enforce;
+		c.alternate = true;
+		return BacklogRelief(c);
+	}
+}
+
+TEST_CASE("Relief: Alternate leaves every other backlog alone and compares them")
+{
+	auto r = Alternating();
+	auto t = Clock::now();
+	for (int i = 0; i < 10; ++i) {
+		CHECK(r.ABTotals().Verdict().find("not enough data") != std::string::npos);
+		const bool raised = Backlog(r, t, 1000, i % 2 == 0 ? 5s : 10s);
+		CHECK_EQ(raised, i % 2 == 0);
+	}
+	const auto ab = r.ABTotals();
+	CHECK_EQ(ab.raised.episodes, 5u);
+	CHECK_EQ(ab.notRaised.episodes, 5u);
+	CHECK(ab.raised.Rate() > 99.9 && ab.raised.Rate() < 100.1);  // 500 stacks in 5 s
+	CHECK(ab.notRaised.Rate() > 49.9 && ab.notRaised.Rate() < 50.1);
+	CHECK(ab.Verdict() == "RELIEF HELPS: backlogs clear 100% faster");
+	CHECK(r.Report().find("Alternate A/B") != std::string::npos);
+	CHECK(r.Report().find("[left alone]") != std::string::npos);
+
+	// Totals survive a session; other settings don't mix.
+	const auto loaded = ReliefABTotals::FromJson(ab.ToJson());
+	auto next = Alternating();
+	CHECK(next.RememberAB(loaded));
+	CHECK_EQ(next.ABTotals().sessions, 1u);
+	CHECK(next.ABTotals().Verdict() == ab.Verdict());
+	auto t2 = t;
+	CHECK(Backlog(next, t2, 1000, 5s));
+	CHECK(!Backlog(next, t2, 1000, 5s));  // the side with fewer goes next
+	CHECK_EQ(next.ABTotals().sessions, 2u);
+	BacklogReliefConfig other;
+	other.mode = CoalesceMode::Enforce;
+	other.alternate = true;
+	other.updateBudgetMs = 6.0f;
+	CHECK(!BacklogRelief(other).RememberAB(loaded));
+	// Damaged files give nothing rather than nonsense.
+	CHECK(ReliefABTotals::FromJson("{ broken").Empty());
+	CHECK(ReliefABTotals::FromJson(R"({"raised":{"episodes":5,"stacks":-1,"seconds":0,"peaks":1}})").Empty());
+}
+
+TEST_CASE("Relief: the A/B gives no verdict on unlike backlogs, and skips capped or unavailable ones")
+{
+	ReliefABTotals t;
+	t.raised = { 5, 50000.0, 50.0, 50000.0 };
+	t.notRaised = { 5, 1000.0, 10.0, 1500.0 };
+	CHECK(t.Verdict().find("too different in size") != std::string::npos);
+	t.notRaised = { 5, 45000.0, 50.0, 48000.0 };
+	CHECK(t.Verdict().find("no clear difference") != std::string::npos);
+	t.notRaised = { 5, 90000.0, 50.0, 48000.0 };
+	CHECK(t.Verdict().find("worse") != std::string::npos);
+
+	auto r = Alternating();
+	auto now = Clock::now();
+	CHECK(r.Observe(LoadLevel::Elevated, 1000, now) == ReliefAction::Boost);
+	CHECK(r.Observe(LoadLevel::Elevated, 900, now + 61s) == ReliefAction::Restore);  // cap
+	r.Observe(LoadLevel::Elevated, 400, now + 65s);
+	r.Observe(LoadLevel::Normal, 10, now + 70s);
+	CHECK(r.ABTotals().Empty());
+	now += 100s;
+	CHECK(r.Observe(LoadLevel::Elevated, 1000, now) == ReliefAction::Boost);
+	r.NoteUnavailable("missing");
+	CHECK(!r.Boosted());
+	r.Observe(LoadLevel::Elevated, 400, now + 5s);
+	CHECK(r.Observe(LoadLevel::Normal, 10, now + 8s) == ReliefAction::None);
+	CHECK(r.ABTotals().Empty());
+}
+
+TEST_CASE("Relief: the runtime loads and saves the Alternate totals")
+{
+	const auto dir = std::filesystem::temp_directory_path() / "rff_relief_ab_test";
+	std::filesystem::remove_all(dir);
+	std::filesystem::create_directories(dir);
+	Config cfg;
+	cfg.rules.autoLoad = false;
+	cfg.stabilization.enableMonitor = true;
+	cfg.stabilization.backlogRelief = "Alternate";
+	{
+		Runtime rt(cfg);
+		CHECK(rt.Relief().Alternating());
+		CHECK(rt.Relief().Mode() == CoalesceMode::Enforce);
+		rt.SetOutputDirectory(dir);
+		auto t = Clock::now();
+		Backlog(rt.Relief(), t, 1000, 5s);
+		rt.WriteStabilizationFiles(false);
+	}
+	CHECK(std::filesystem::exists(dir / "RuntimeFramework_Relief.json"));
+	{
+		Runtime rt(cfg);
+		rt.SetOutputDirectory(dir);
+		CHECK_EQ(rt.Relief().ABTotals().raised.episodes, 1u);
+		auto t = Clock::now();
+		CHECK(!Backlog(rt.Relief(), t, 1000, 5s));  // carries on with the other side
+	}
+	std::filesystem::remove_all(dir);
 }

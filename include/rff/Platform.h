@@ -138,6 +138,8 @@ namespace rff
 		virtual bool RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error) = 0;
 		// While raised: raises again if another mod changed a value. True if one had.
 		virtual bool HoldPapyrusBudget() = 0;
+		// Notes the current values (about once a second), to show whether another mod changes them.
+		virtual void SamplePapyrusBudget() = 0;
 		// The current values, for reports ("" if unknown). Any thread.
 		virtual std::string PapyrusBudget() = 0;
 		// Puts back the values from before the raise, or leaves what another mod has

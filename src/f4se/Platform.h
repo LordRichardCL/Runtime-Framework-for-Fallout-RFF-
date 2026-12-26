@@ -39,6 +39,7 @@ namespace rff::f4se
 	public:
 		bool RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error) override;
 		bool HoldPapyrusBudget() override;
+		void SamplePapyrusBudget() override;
 		std::string PapyrusBudget() override;
 		void RestorePapyrusBudget() override;
 
@@ -51,6 +52,8 @@ namespace rff::f4se
 		BudgetSlot _updateSlot;
 		BudgetSlot _taskletSlot;
 		bool _resolved{ false };
+		float _lowest{ 0.0f };   // fUpdateBudgetMS seen while RFF wasn't raising it
+		float _highest{ 0.0f };
 	};
 
 	class WorldProvider final : public IWorldProvider

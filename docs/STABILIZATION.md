@@ -123,7 +123,11 @@ Backlog relief (DryRun, Papyrus budget raised to 4.0/4.0 ms while Elevated or Cr
   at +0.4 min: 41.2 s (Critical), 260 -> peak 1309 -> 180 stacks, drain 29/s, boost 41.2 s
 ```
 
-The numbers above illustrate the format; they're not measured data. Run one session on `DryRun` and one on `Enforce`, loading the same save. If the drain rate on Enforce is clearly higher, relief works; if it's the same, relief doesn't help and can stay Off.
+The numbers above illustrate the format; they're not measured data. 
+
+**Does it help? `sBacklogRelief = Alternate` (0.17.0)** answers that without comparing sessions by hand. It raises the budget for some backlogs and leaves others alone; whichever kind has fewer measurements goes next. For each it measures how fast the backlog fell from its peak to half of it, and adds that up over sessions in `RuntimeFramework_Relief.json`. After 5 backlogs of each kind the report gives a verdict; a difference under 20% counts as none, and backlogs of very different sizes aren't compared. Delete the file after changing your `[Papyrus]` budget, since the comparison starts from it.
+
+The report also shows the current budget, and whether another mod moved it during the session.
 
 ## Phase 2e: rate limits for runaway scripts (implemented, opt-in)
 

@@ -242,7 +242,7 @@ namespace rff
 
 		CheckChoice("sMagicEffectCoalescing", st.magicEffectCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
 		CheckChoice("sHitCoalescing", st.hitCoalescing, { "Off", "DryRun", "Enforce" }, "Off");
-		CheckChoice("sBacklogRelief", st.backlogRelief, { "Off", "DryRun", "Enforce" }, "Off");
+		CheckChoice("sBacklogRelief", st.backlogRelief, { "Off", "DryRun", "Enforce", "Alternate" }, "Off");
 		CheckChoice("sRunawayThrottle", st.runawayThrottle, { "Off", "DryRun", "Enforce", "Alternate" }, "Off");
 		CheckChoice("sCoalesceWhen", st.coalesceWhen, { "UnderLoad", "Always" }, "UnderLoad");
 

@@ -51,12 +51,22 @@ namespace rff
 			st.useGameLimits };
 	}
 
+	static BacklogReliefConfig ReliefConfigFrom(const Config::Stabilization& st)
+	{
+		BacklogReliefConfig c;
+		c.alternate = IEquals(Trim(st.backlogRelief), "Alternate");
+		c.mode = c.alternate ? CoalesceMode::Enforce : ParseCoalesceMode(st.backlogRelief, CoalesceMode::Off);
+		c.updateBudgetMs = st.reliefUpdateBudgetMs;
+		c.taskletBudgetMs = st.reliefTaskletBudgetMs;
+		c.maxBoost = std::chrono::seconds(st.reliefMaxSeconds);
+		return c;
+	}
+
 	Runtime::Runtime(Config config) :
 		_config(std::move(config)),
 		_monitor(MonitorConfigFrom(_config.stabilization)),
 		_storms(StormDetectorConfig{ _config.stabilization.stormThreshold }),
-		_relief(BacklogReliefConfig{ ParseCoalesceMode(_config.stabilization.backlogRelief, CoalesceMode::Off), _config.stabilization.reliefUpdateBudgetMs,
-			_config.stabilization.reliefTaskletBudgetMs, std::chrono::seconds(_config.stabilization.reliefMaxSeconds) }),
+		_relief(ReliefConfigFrom(_config.stabilization)),
 		_throttle(ThrottleConfigFrom(_config.stabilization))
 	{
 		_backpressure = std::make_unique<BackpressureMonitor>(_config.safety.elevatedLatencyMs, _config.safety.criticalLatencyMs);
@@ -567,6 +577,15 @@ namespace rff
 			std::error_code ec;
 			std::filesystem::rename(dir / "RuntimeFramework_Analysis.json", dir / "RuntimeFramework_Analysis_Previous.json", ec);
 		}
+		if (!dir.empty() && st.enableMonitor && _relief.Alternating()) {
+			if (const auto text = ReadTextFile(dir / "RuntimeFramework_Relief.json")) {
+				if (const auto ab = ReliefABTotals::FromJson(*text); !ab.Empty()) {
+					log::info("Stabilization: backlog relief A/B totals from {} earlier session(s) {}", ab.sessions,
+						_relief.RememberAB(ab) ? "loaded" : std::format("dropped: measured with other settings ({})", ab.settings));
+				}
+			}
+			_savedReliefAB = _relief.ABTotals().ToJson();
+		}
 		if (dir.empty() || !st.enableMonitor || _throttle.Mode() == CoalesceMode::Off || !st.runawayReflagKnown || !st.runawayRememberAcrossSessions) {
 			return;
 		}
@@ -602,6 +621,17 @@ namespace rff
 		if (analysis && st.writeAnalysisFile && !WriteTextFileAtomic(_outputDir / "RuntimeFramework_Analysis.json", AnalysisJson())) {
 			log::debug("Stabilization: could not write RuntimeFramework_Analysis.json");
 		}
+		if (st.enableMonitor && _relief.Alternating()) {
+			if (const auto ab = _relief.ABTotals(); !ab.Empty()) {
+				if (auto text = ab.ToJson(); text != _savedReliefAB) {
+					if (WriteTextFileAtomic(_outputDir / "RuntimeFramework_Relief.json", text)) {
+						_savedReliefAB = std::move(text);
+					} else {
+						log::warn("Stabilization: could not write RuntimeFramework_Relief.json");
+					}
+				}
+			}
+		}
 		if (st.runawayRememberAcrossSessions && st.runawayReflagKnown && _throttle.Mode() != CoalesceMode::Off) {
 			const auto known = _throttle.Known();
 			auto text = KnownRunawaysToJson(known, _throttle.ABTotals());
@@ -629,6 +659,12 @@ namespace rff
 		}
 		ApplyRelief(_relief.Observe(after, running, Clock::now()));
 		HoldRelief();
+		if (_services.vmTuning) {
+			const auto second = std::chrono::duration_cast<std::chrono::seconds>(Clock::now().time_since_epoch()).count();
+			if (_budgetSampleSecond.exchange(second) != second) {
+				_services.vmTuning->SamplePapyrusBudget();
+			}
+		}
 	}
 
 	void Runtime::HoldRelief()

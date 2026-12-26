@@ -215,6 +215,7 @@ namespace rff
 		void ApplyRelief(ReliefAction action);
 		void HoldRelief();  // re-applies a raised budget that another mod changed
 		std::atomic<bool> _reliefHoldPending{ false };
+		std::atomic<std::int64_t> _budgetSampleSecond{ 0 };
 		std::unique_ptr<CoalescingGate> _magicGate;
 		std::unique_ptr<CoalescingGate> _hitGate;
 		CoalescingGateConfig MagicGateConfig(bool resolveExclusions);
@@ -236,6 +237,7 @@ namespace rff
 		std::atomic<bool> _dumpReportPending{ false };
 		std::filesystem::path _outputDir;
 		std::mutex _filesMutex;
+		std::string _savedReliefAB;  // RuntimeFramework_Relief.json, same
 		std::string _savedKnown;  // RuntimeFramework_Known.json as last read or written
 		std::int64_t _sessionStartUnix{ 0 };
 

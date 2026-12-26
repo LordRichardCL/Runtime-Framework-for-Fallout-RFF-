@@ -336,13 +336,26 @@ namespace rff::f4se
 		_tasklet = FindPapyrusFloat("fExtraTaskletBudgetMS:Papyrus");
 	}
 
+	void VMTuning::SamplePapyrusBudget()
+	{
+		std::lock_guard lock(_mutex);
+		ResolveLocked();
+		if (!_update || _updateSlot.Active()) {
+			return;
+		}
+		const float v = _update->GetFloat();
+		_lowest = _highest == 0.0f ? v : std::min(_lowest, v);
+		_highest = std::max(_highest, v);
+	}
+
 	std::string VMTuning::PapyrusBudget()
 	{
 		std::lock_guard lock(_mutex);
 		ResolveLocked();
 		const auto show = [](const RE::Setting* s) { return s ? std::format("{:.2f}", s->GetFloat()) : std::string("not found"); };
-		return std::format("fUpdateBudgetMS={} fExtraTaskletBudgetMS={}{}", show(_update), show(_tasklet),
-			_updateSlot.Active() || _taskletSlot.Active() ? " (raised by backlog relief)" : "");
+		return std::format("fUpdateBudgetMS={} fExtraTaskletBudgetMS={}{}{}", show(_update), show(_tasklet),
+			_updateSlot.Active() || _taskletSlot.Active() ? " (raised by backlog relief)" : "",
+			_highest > _lowest ? std::format(" | without RFF's raise, fUpdateBudgetMS moved between {:.2f} and {:.2f} this session: another mod changes it", _lowest, _highest) : std::string());
 	}
 
 	bool VMTuning::RaisePapyrusBudget(float updateMs, float taskletMs, std::string& error)
