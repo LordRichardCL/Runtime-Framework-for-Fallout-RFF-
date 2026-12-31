@@ -551,6 +551,8 @@ namespace rff
 		if (const auto budget = _services.vmTuning ? _services.vmTuning->PapyrusBudget() : std::string(); !budget.empty()) {
 			r += std::format("Papyrus VM: budget now {}\n", budget);
 		}
+		r += _updateTimer.Report();
+		r += _scriptTime.Report(10);
 		BacklogCensus::NameFn pluginOf;
 		if (_services.forms) {
 			pluginOf = [forms = _services.forms](FormID id) { return forms->PluginNameOf(id).value_or(std::string()); };
@@ -580,6 +582,8 @@ namespace rff
 		src.storms = _config.stabilization.stormDryRun ? &_storms : nullptr;
 		src.throttle = &_throttle;
 		src.census = &_census;
+		src.scriptTime = &_scriptTime;
+		src.updateTimer = &_updateTimer;
 		if (_services.forms) {
 			src.pluginOf = [forms = _services.forms](FormID id) { return forms->PluginNameOf(id).value_or(std::string()); };
 		}
@@ -671,6 +675,7 @@ namespace rff
 	void Runtime::OnVMStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects)
 	{
 		const auto before = _monitor.Level();
+		_updateTimer.End(before == LoadLevel::Normal ? UpdateKind::Normal : _relief.Boosted() ? UpdateKind::Raised : UpdateKind::BackedUp, Clock::now());
 		_monitor.OnStats(running, suspended, pendingMessages, detachedObjects, Clock::now());
 		const auto after = _monitor.Level();
 		if (_config.stabilization.feedBackpressure) {
@@ -683,6 +688,7 @@ namespace rff
 		ApplyRelief(_relief.Observe(after, running, Clock::now()));
 		HoldRelief();
 		TakeCensus(after, pendingMessages + suspended);
+		TakeScriptProfile(after);
 		if (_services.vmTuning) {
 			const auto second = std::chrono::duration_cast<std::chrono::seconds>(Clock::now().time_since_epoch()).count();
 			if (_budgetSampleSecond.exchange(second) != second) {
@@ -709,6 +715,33 @@ namespace rff
 			log::info("Stabilization: backlog census not available ({})", err);
 			_census.NoteUnavailable(std::move(err));
 			break;
+		}
+	}
+
+	void Runtime::TakeScriptProfile(LoadLevel level)
+	{
+		if (!_config.stabilization.scriptProfile || !_services.vmInspector || !_scriptTime.Claim(Clock::now())) {
+			return;
+		}
+		ActiveScriptSample sample;
+		std::string err;
+		switch (_services.vmInspector->ReadActiveScripts(sample, err)) {
+		case VMInspectResult::Ok:
+			_scriptTime.Add(sample, level != LoadLevel::Normal, Clock::now());
+			break;
+		case VMInspectResult::Busy:
+			break;
+		case VMInspectResult::Unavailable:
+			log::info("Stabilization: script profile not available ({})", err);
+			_scriptTime.NoteUnavailable(std::move(err));
+			break;
+		}
+	}
+
+	void Runtime::OnVMUpdateStart(const VMRegistrations& r)
+	{
+		if (_config.stabilization.scriptProfile) {
+			_updateTimer.Begin(r, Clock::now());  // last: only the VM's own work is timed
 		}
 	}
 

@@ -31,6 +31,7 @@
 #include "rff/Platform.h"
 #include "rff/Rules.h"
 #include "rff/Safety.h"
+#include "rff/ScriptProfile.h"
 #include "rff/Serialization.h"
 #include "rff/StormDetector.h"
 #include "rff/TaskManager.h"
@@ -110,6 +111,8 @@ namespace rff
 		StormDetector& Storms() noexcept { return _storms; }
 		BacklogRelief& Relief() noexcept { return _relief; }
 		BacklogCensus& Census() noexcept { return _census; }
+		ScriptProfile& ScriptTime() noexcept { return _scriptTime; }
+		VMUpdateTimer& UpdateTimer() noexcept { return _updateTimer; }
 		RunawayThrottle& Throttle() noexcept { return _throttle; }
 		// Phase 2 OnMagicEffectApply gate (mode from [Stabilization] sMagicEffectCoalescing;
 		// exclusions are resolved in OnDataLoaded).
@@ -129,6 +132,8 @@ namespace rff
 		void WriteStabilizationFiles(bool analysis = true);
 
 		// ------------------------------------------------- passive stabilization
+		// The VM is about to start its update for this frame (same thread as OnVMStats, which ends it).
+		void OnVMUpdateStart(const VMRegistrations& r);
 		// Feed from the VM's StatsEvent / LogEvent (any thread).
 		void OnVMStats(std::uint32_t running, std::uint32_t suspended, std::uint32_t pendingMessages, std::uint32_t detachedObjects);
 		void OnVMLog(LogSeverity severity, std::string_view message);
@@ -216,8 +221,11 @@ namespace rff
 		StormDetector _storms;
 		BacklogRelief _relief;
 		BacklogCensus _census;
+		ScriptProfile _scriptTime;
+		VMUpdateTimer _updateTimer;
 		RunawayThrottle _throttle;
 		void TakeCensus(LoadLevel level, std::uint32_t waiting);
+		void TakeScriptProfile(LoadLevel level);
 		void ApplyRelief(ReliefAction action);
 		void HoldRelief();  // re-applies a raised budget that another mod changed
 		std::atomic<bool> _reliefHoldPending{ false };

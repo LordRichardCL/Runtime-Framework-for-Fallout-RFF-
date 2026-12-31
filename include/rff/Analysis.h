@@ -24,6 +24,8 @@ namespace rff
 	class PapyrusMonitor;
 	class StormDetector;
 	class RunawayThrottle;
+	class ScriptProfile;
+	class VMUpdateTimer;
 
 	inline constexpr int kAnalysisSchema = 1;
 
@@ -34,6 +36,8 @@ namespace rff
 		const StormDetector* storms{ nullptr };
 		const RunawayThrottle* throttle{ nullptr };  // nullptr or Off: section omitted
 		const BacklogCensus* census{ nullptr };      // nullptr or no samples: section omitted
+		const ScriptProfile* scriptTime{ nullptr };  // same
+		const VMUpdateTimer* updateTimer{ nullptr };  // same
 		std::function<std::string(FormID)> pluginOf;  // FormID -> plugin file ("" if unknown)
 		std::int64_t sessionStartUnix{ 0 };
 		std::int64_t nowUnix{ 0 };

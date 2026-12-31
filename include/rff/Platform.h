@@ -14,6 +14,7 @@
 
 #include "rff/BacklogCensus.h"  // WaitingCallSample
 #include "rff/Event.h"
+#include "rff/ScriptProfile.h"  // ActiveScriptSample
 #include "rff/Types.h"
 
 namespace rff
@@ -163,6 +164,12 @@ namespace rff
 		// Counts the calls waiting in the VM's queue per script and function, and the
 		// suspended stacks per object they wait for.
 		virtual VMInspectResult ReadWaitingCalls(WaitingCallSample& out, std::string& error) = 0;
+		// Counts the scripts about to get a slice of this frame, per script and function.
+		virtual VMInspectResult ReadActiveScripts(ActiveScriptSample&, std::string& error)
+		{
+			error = "not supported on this platform";
+			return VMInspectResult::Unavailable;
+		}
 	};
 
 	// Everything the runtime needs from its host.

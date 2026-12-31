@@ -1,4 +1,4 @@
-// Pollers for state that has no usable engine event. A low-priority worker timer
+// Pollers for state that has no engine event CommonLibF4 exposes. A low-priority worker timer
 // asks the main thread to sample every 100 ms; sampling is a handful of pointer
 // reads, and events are only published on change.
 //
@@ -35,7 +35,31 @@ namespace rff::f4se
 		{
 			FormID quest;
 			std::optional<std::uint16_t> last;
+			std::vector<std::uint16_t> done;  // 1.10.163: stages done at the last look, sorted
 		};
+
+		// TESQuestStage, which CommonLibF4 only declares. 1.10.163.
+		struct QuestStage
+		{
+			std::byte     items[0x18];  // 00
+			std::uint16_t index;        // 18
+			std::uint8_t  flags;        // 1A - bit 0: done
+		};
+
+		// A quest's "current stage" is the highest one done so far, so a lower stage set later
+		// doesn't show in it. The stages themselves do.
+		std::vector<std::uint16_t> StagesDone(const RE::TESQuest& quest)
+		{
+			std::vector<std::uint16_t> done;
+			for (const auto* p : quest.stages) {
+				const auto* const stage = reinterpret_cast<const QuestStage*>(p);
+				if (stage && (stage->flags & 1)) {
+					done.push_back(stage->index);
+				}
+			}
+			std::sort(done.begin(), done.end());
+			return done;
+		}
 
 		struct CombatState
 		{
@@ -206,7 +230,18 @@ namespace rff::f4se
 					continue;
 				}
 				const auto stage = quest->currentStage;
-				if (!q.last) {
+				if (!REL::Module::IsNG()) {
+					auto done = StagesDone(*quest);
+					if (q.last) {
+						for (const auto s : done) {
+							if (!std::binary_search(q.done.begin(), q.done.end(), s)) {
+								Publish(EventType::QuestStageSet, 0, 0, q.quest, 0.0f, static_cast<std::int32_t>(s));
+							}
+						}
+					}
+					q.done = std::move(done);
+					q.last = stage;
+				} else if (!q.last) {
 					q.last = stage;
 				} else if (stage != *q.last) {
 					Publish(EventType::QuestStageSet, 0, 0, q.quest, 0.0f, static_cast<std::int32_t>(stage));
@@ -253,6 +288,23 @@ namespace rff::f4se
 	{
 		g_polls = 0;
 		g_paused = false;
+	}
+
+	QuestStageCheck CheckQuestStages()
+	{
+		QuestStageCheck r;
+		auto* const data = RE::TESDataHandler::GetSingleton();
+		if (REL::Module::IsNG() || !data) {
+			return r;
+		}
+		for (const auto* const quest : data->GetFormArray<RE::TESQuest>()) {
+			if (quest && quest->currentStage > 0) {
+				const auto done = StagesDone(*quest);
+				++r.quests;
+				r.matching += !done.empty() && done.back() == quest->currentStage ? 1 : 0;
+			}
+		}
+		return r;
 	}
 
 	std::uint32_t PollCount() { return g_polls.load(std::memory_order_relaxed); }
@@ -311,7 +363,7 @@ namespace rff::f4se
 		}
 		std::lock_guard lock(g_mutex);
 		if (std::none_of(g_questWatches.begin(), g_questWatches.end(), [&](const QuestWatch& q) { return q.quest == quest; })) {
-			g_questWatches.push_back({ quest, std::nullopt });
+			g_questWatches.push_back({ quest, std::nullopt, {} });
 		}
 		return true;
 	}

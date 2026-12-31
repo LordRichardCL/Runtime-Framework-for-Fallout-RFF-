@@ -84,7 +84,8 @@ bool Function UnwatchActorValue(Actor akActor, ActorValue akAV) native global
 ; Fires GlobalChanged (object = global, value = delta, count = new value rounded).
 bool Function WatchGlobal(GlobalVariable akGlobal) native global
 bool Function UnwatchGlobal(GlobalVariable akGlobal) native global
-; Fires QuestStageSet (object = quest, count = new stage) whenever the quest's current stage changes.
+; Fires QuestStageSet (object = quest, count = new stage) when a stage is set. On 1.10.163 that
+; includes stages below the quest's current (highest) one; on Next-Gen only a new highest stage.
 bool Function WatchQuest(Quest akQuest) native global
 bool Function UnwatchQuest(Quest akQuest) native global
 

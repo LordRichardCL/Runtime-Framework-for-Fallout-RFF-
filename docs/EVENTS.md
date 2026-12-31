@@ -27,7 +27,7 @@ Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form a
 | `CellLeave` | player | cell | — | — | — | — | `BGSActorCellEvent` |
 | `LocationChange` | old location | new location | player | — | — | — | poller (only while someone listens) |
 | `WeatherChange` | old weather | new weather | — | — | — | — | poller (only while someone listens) |
-| `QuestStageSet` | — | — | quest | — | new stage | — | watch poller (`WatchQuest`) |
+| `QuestStageSet` | — | — | quest | — | new stage | — | watch poller (`WatchQuest`): one event per newly done stage; on Next-Gen only when the highest stage changes |
 | `GlobalChanged` ⊕ | — | — | global | delta | new value (rounded) | — | watch poller (`WatchGlobal`) |
 | `Activate` (`Activated`) | activator | activated ref | its base form | — | — | — | `TESActivateEvent` |
 | `MagicEffectApply` (`EffectApplied`) ⊕ | caster | target | magic effect | — | 1 | — | `TESMagicEffectApplyEvent` |
@@ -41,7 +41,9 @@ Function OnRuntimeEvent(string asEventType, Form akSource, Form akTarget, Form a
 
 **Aux data** (`aiAux`) points into a ring buffer of `iAuxSlots` entries. Read it during the callback. A handle whose slot has been reused reads as expired, returning your default value, never another event's data.
 
-**Why some events are polled:** the CommonLibF4 build RFF targets has no usable engine event source for combat-state changes or quest stages on both runtimes. Sampling loaded actors 10 times a second costs a few microseconds and needs no hooks, so it is safe on 1.10.163 and Next-Gen alike.
+**Quest stages:** a quest's "current stage" is the *highest* one done so far, so a lower stage set later doesn't show in it. Since 0.21.0 RFF reads the stages themselves on 1.10.163 and sends one event for each that becomes done. Setting a stage that's already done sends nothing.
+
+**Why some events are polled:** the CommonLibF4 build RFF targets has no access to an engine event for combat-state changes or quest stages. The 1.10.163 engine does have both, but reaching them would need fixed addresses. Sampling loaded actors 10 times a second costs a few microseconds and needs no hooks, so it is safe on 1.10.163 and Next-Gen alike.
 
 **Reserved named events:** `RFF_GameLoaded` is posted after every save load, with count = runtime version. Use it to re-arm timers and watches.
 

@@ -239,11 +239,11 @@ namespace rff::f4se
 		log::info("Settings: indicator={} selfTestOnLoad={} eventSinks={} pollers={} papyrusDelivery={} trace='{}' ruleTriggers={}",
 			config.indicator.enabled, config.general.selfTestOnLoad, config.debug.enableEventSinks, config.debug.enablePollers,
 			config.debug.enablePapyrusDelivery, config.debug.traceEvents, config.rules.enableEventTriggers);
-		log::info("Settings: stabilization monitor={} (feeds backpressure: {}, game limits: {}, backlog census: {}) magicEffectCoalescing={} hitCoalescing={} coalesceWhen={} "
+		log::info("Settings: stabilization monitor={} (feeds backpressure: {}, game limits: {}, backlog census: {}, script profile: {}) magicEffectCoalescing={} hitCoalescing={} animationCoalescing={} coalesceWhen={} "
 				  "backlogRelief={} ({:.1f}/{:.1f} ms, cap {} s) runawayThrottle={} (avg {} errors/s over {} s, {:.1f}/s per target, re-flag known {}, remember across sessions {} ({} days), exclude '{}') analysisFile={} "
 				  "ignoreErrorScripts='{}'",
-			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.useGameLimits, config.stabilization.backlogCensus, config.stabilization.magicEffectCoalescing,
-			config.stabilization.hitCoalescing, config.stabilization.coalesceWhen, config.stabilization.backlogRelief,
+			config.stabilization.enableMonitor, config.stabilization.feedBackpressure, config.stabilization.useGameLimits, config.stabilization.backlogCensus, config.stabilization.scriptProfile,
+			config.stabilization.magicEffectCoalescing, config.stabilization.hitCoalescing, config.stabilization.animationCoalescing, config.stabilization.coalesceWhen, config.stabilization.backlogRelief,
 			config.stabilization.reliefUpdateBudgetMs, config.stabilization.reliefTaskletBudgetMs, config.stabilization.reliefMaxSeconds,
 			config.stabilization.runawayThrottle, config.stabilization.runawayErrorsPerSecond, config.stabilization.runawaySustainSeconds,
 			config.stabilization.runawayTargetRate, config.stabilization.runawayReflagKnown, config.stabilization.runawayRememberAcrossSessions,
@@ -294,7 +294,8 @@ namespace rff::f4se
 //   * OG  (1.10.163, F4SE 0.6.x) calls F4SEPlugin_Query, then F4SEPlugin_Load.
 //   * NG  (1.10.984+, F4SE 0.7.x) reads F4SEPlugin_Version, then F4SEPlugin_Load.
 // Addresses come from the Address Library through CommonLibF4's dual
-// RelocationIDs; nothing here hardcodes an offset.
+// RelocationIDs. The one exception is the opt-in animation hook (AnimationHook.cpp),
+// which is 1.10.163 only and checks what it finds first.
 
 F4SE_EXPORT constinit auto F4SEPlugin_Version = []() noexcept {
 	F4SE::PluginVersionData v{};

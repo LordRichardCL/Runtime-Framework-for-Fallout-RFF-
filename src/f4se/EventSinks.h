@@ -18,6 +18,15 @@ namespace rff::f4se
 	void ResumePollers();        // the game is running
 	std::uint32_t PollCount();   // polls since the last resume (for the self-test)
 
+	// Self-test: of the quests that have reached a stage, how many have their highest done
+	// stage as the current one. Main thread. 1.10.163 only; all zero elsewhere.
+	struct QuestStageCheck
+	{
+		std::uint32_t quests{ 0 };
+		std::uint32_t matching{ 0 };
+	};
+	QuestStageCheck CheckQuestStages();
+
 	// Watch lists used by RFF:Runtime.WatchActorValue / WatchGlobal.
 	bool WatchActorValue(std::uint32_t actor, std::uint32_t avForm, float threshold);
 	bool UnwatchActorValue(std::uint32_t actor, std::uint32_t avForm);

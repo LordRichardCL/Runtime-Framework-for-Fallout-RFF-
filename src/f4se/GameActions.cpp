@@ -24,6 +24,8 @@ namespace rff::f4se
 			return LookupForm(c.action.Param(key, c.facts).AsForm());
 		}
 
+		constexpr std::uint32_t kConstantGlobal = 1u << 6;  // form flag
+
 		bool Fail(const RuleActionContext& c, std::string_view why)
 		{
 			log::warn("Rule '{}' action '{}': {}", c.rule.id, c.action.name, why);
@@ -78,7 +80,9 @@ namespace rff::f4se
 				if (set) {
 					actor->SetActorValue(*info, v);
 				} else {
-					actor->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kTemporary, *info, v);
+					// What Papyrus ModValue does. The game clears a temporary modifier as soon as
+					// it finds no active magic effect behind it.
+					actor->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, *info, v);
 				}
 				return true;
 			};
@@ -91,6 +95,9 @@ namespace rff::f4se
 			auto* g = LookupForm<RE::TESGlobal>(c.action.Param("form", c.facts).AsForm());
 			if (!g) {
 				return Fail(c, "needs a GlobalVariable 'form'");
+			}
+			if (g->formFlags & kConstantGlobal) {
+				return Fail(c, "this GlobalVariable is a constant; the game doesn't let scripts change it either");
 			}
 			g->value = c.action.Param("value", c.facts).AsFloat();
 			return true;

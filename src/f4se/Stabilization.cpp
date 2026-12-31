@@ -2,6 +2,11 @@
 // published events. Both subscriptions go through IVirtualMachine virtuals
 // (RegisterForStatsEvent / RegisterForLogEvent) — the VM's own observer API,
 // not hooks — so nothing about script execution changes.
+//
+// On 1.10.163 the script profile also listens to the game's own StatsEvent, a different
+// event with the same name. GameVM sends it every frame right before it updates the VM,
+// and the VM sends its StatsEvent at the end of that update, on the same thread. The time
+// between the two is what the update cost (docs/ENGINE_NOTES.md).
 
 #include "Stabilization.h"
 
@@ -21,6 +26,37 @@ namespace rff::f4se
 				try {
 					if (HasRuntime()) {
 						GetRuntime().OnVMStats(e.runningStacksCount, e.suspendedStacksCount, e.functionMsgCount, e.detachedObjectCount);
+					}
+				} catch (...) {
+				}
+				return Control::kContinue;
+			}
+		};
+
+		// RE::GameScript::StatsEvent, which CommonLibF4 only declares. 1.10.163.
+		struct GameStats
+		{
+			std::uint32_t timers;       // 00
+			std::uint32_t lineOfSight;  // 04
+			std::uint32_t distance;     // 08
+			std::uint32_t handles;      // 0C
+			std::uint32_t stackMemory;  // 10 - memoryPagePolicy.currentMemorySize
+		};
+		static_assert(sizeof(GameStats) == 0x14);
+#ifdef _MSC_VER  // GameVM has an empty base that only takes up space with the real compiler
+		static_assert(offsetof(RE::GameVM, memoryPagePolicy) == 0xC8);
+#endif
+		static_assert(offsetof(Script::SimpleAllocMemoryPagePolicy, maxAllocatedMemory) == 0x10);
+
+		struct UpdateStartSink final : RE::BSTEventSink<RE::GameScript::StatsEvent>
+		{
+			Control ProcessEvent(const RE::GameScript::StatsEvent& e, RE::BSTEventSource<RE::GameScript::StatsEvent>*) override
+			{
+				try {
+					if (HasRuntime()) {
+						const auto& s = reinterpret_cast<const GameStats&>(e);
+						const auto* const game = RE::GameVM::GetSingleton();
+						GetRuntime().OnVMUpdateStart({ s.timers, s.lineOfSight, s.distance, s.stackMemory, game ? game->memoryPagePolicy.maxAllocatedMemory : 0 });
 					}
 				} catch (...) {
 				}
@@ -96,6 +132,15 @@ namespace rff::f4se
 		static LogSink logs;
 		vm->RegisterForStatsEvent(&stats);
 		vm->RegisterForLogEvent(&logs);
+		if (GetRuntime().GetConfig().stabilization.scriptProfile && !REL::Module::IsNG()) {
+			static UpdateStartSink updateStart;
+			auto* const source = static_cast<RE::BSTEventSource<RE::GameScript::StatsEvent>*>(game);
+			if (reinterpret_cast<std::uintptr_t>(source) - reinterpret_cast<std::uintptr_t>(game) == 0x58) {
+				source->RegisterSink(&updateStart);
+			} else {
+				log::warn("Stabilization: the game's statistics event isn't where 1.10.163 has it; VM update timing is off");
+			}
+		}
 		started = true;
 		const auto& c = GetRuntime().GetConfig().stabilization;
 		log::info("Stabilization: Papyrus monitor started (read-only; elevated at {} / critical at {} suspended stacks, or over the game's own limit: {}; feeds backpressure: {})",

@@ -1,5 +1,6 @@
-// Backlog census, the reading side: counts the calls waiting in the Papyrus VM's queue
-// per script and function, and the suspended stacks per object they wait for.
+// Backlog census and script profile, the reading side: counts the calls waiting in the
+// Papyrus VM's queue per script and function, the suspended stacks per object they wait
+// for, and the scripts about to get a slice of the frame.
 //
 // Every waiting call sits in VirtualMachine::funcMsgQueue (1024 entries) or, once that
 // is full, in overflowFuncMsgs. The VM adds and takes calls while holding funcQueueLock
@@ -8,8 +9,14 @@
 // for as long as the locks are held. Suspended stacks sit in two queues with an overflow
 // list each, all guarded by suspendQueueLock.
 //
-// Runs on the VM's own thread, from the statistics event at the end of its update, so no
-// script is running meanwhile. Nothing is changed. See docs/ENGINE_NOTES.md.
+// The scripts with work to do sit in vmTasks, also guarded by funcQueueLock. A script is
+// only in that list between two slices, so what it points to can't change while the lock
+// is held.
+//
+// Runs on the thread that updates the VM, from the statistics event at the end of its
+// update. The game hands scripts to its worker threads after that and waits for them
+// before the next update, so no script is running meanwhile. Nothing is changed. See
+// docs/ENGINE_NOTES.md.
 
 #include "Platform.h"
 
@@ -29,6 +36,10 @@ namespace rff::f4se
 		static_assert(offsetof(Internal::VirtualMachine, funcQueueLock) == 0x240);
 		static_assert(offsetof(Internal::VirtualMachine, funcMsgQueue) == 0x8260);
 		static_assert(offsetof(Internal::VirtualMachine, overflowFuncMsgs) == 0x8288);
+		static_assert(offsetof(Internal::VirtualMachine, vmTasks) == 0x82A0);
+		static_assert(offsetof(Internal::CodeTasklet, stack) == 0x10);
+		static_assert(offsetof(Internal::CodeTasklet, resumeReason) == 0x28);
+		static_assert(offsetof(RE::BSScript::StackFrame, owningFunction) == 0x10);
 		static_assert(offsetof(Internal::VirtualMachine, suspendQueueLock) == 0xBD30);
 		static_assert(offsetof(Internal::VirtualMachine, stacksToResume) == 0xBD38);
 		static_assert(offsetof(Internal::VirtualMachine, stacksToSuspendOverflow) == 0xBD50);
@@ -45,6 +56,9 @@ namespace rff::f4se
 		constexpr std::uint32_t kMaxSuspendedRead = 3000;
 		constexpr std::uint32_t kSuspendRing = 256;       // slots in each queue's ring
 		constexpr std::size_t kMaxBusy = 64;              // object + function pairs per look
+		constexpr std::size_t kActiveSlots = 256;         // power of two
+		constexpr std::size_t kMaxActive = 192;           // different functions per look
+		constexpr std::uint32_t kMaxActiveRead = 2048;
 		constexpr int kLockAttempts = 200;
 
 		struct Slot
@@ -273,16 +287,105 @@ namespace rff::f4se
 		}
 	}
 
+	namespace
+	{
+		struct Active
+		{
+			const void* function;
+			std::uint32_t count;
+			std::uint32_t cutOff;
+			char script[96];
+			char name[64];
+		};
+		std::array<Active, kActiveSlots> g_active;  // one look at a time (g_busy)
+
+		Internal::VirtualMachine* KnownVM(VMInspectResult& why, std::string& error)
+		{
+			if (REL::Module::IsNG()) {
+				error = "only known for 1.10.163";
+				why = VMInspectResult::Unavailable;
+				return nullptr;
+			}
+			why = VMInspectResult::Busy;
+			auto* const game = RE::GameVM::GetSingleton();
+			return game ? static_cast<Internal::VirtualMachine*>(game->GetVM().get()) : nullptr;
+		}
+	}
+
+	VMInspectResult VMInspector::ReadActiveScripts(ActiveScriptSample& out, std::string& error)
+	{
+		VMInspectResult why{};
+		auto* const vm = KnownVM(why, error);
+		if (!vm) {
+			return why;
+		}
+		const std::unique_lock one(g_busy, std::try_to_lock);
+		if (!one) {
+			return VMInspectResult::Busy;
+		}
+		std::memset(g_active.data(), 0, sizeof(g_active));  // also touches the memory before locking
+		if (!TryLock(vm->funcQueueLock)) {
+			return VMInspectResult::Busy;  // try again at the next frame
+		}
+
+		using Reason = Internal::CodeTasklet::ResumeReason;
+		const auto start = Clock::now();
+		const auto& tasks = vm->vmTasks;
+		const auto total = static_cast<std::uint32_t>(tasks.size());
+		const std::uint32_t step = total / kMaxActiveRead + 1;  // beyond this, every n-th entry stands for n
+		std::size_t used = 0;
+		std::uint32_t unnamed = 0;
+		for (std::uint32_t i = 0; i < total; i += step) {
+			const std::uint32_t weight = std::min(step, total - i);
+			const auto* const task = tasks[i];
+			const auto* const frame = task && task->stack ? task->stack->top : nullptr;
+			const auto* const function = frame ? frame->owningFunction.get() : nullptr;
+			if (!function) {
+				unnamed += weight;
+				continue;
+			}
+			auto slot = (reinterpret_cast<std::uintptr_t>(function) >> 4) & (kActiveSlots - 1);
+			while (g_active[slot].function && g_active[slot].function != function) {
+				slot = (slot + 1) & (kActiveSlots - 1);
+			}
+			auto& a = g_active[slot];
+			if (!a.function) {
+				if (used >= kMaxActive) {
+					unnamed += weight;
+					continue;
+				}
+				++used;
+				a.function = function;
+				CopyName(a.script, function->GetObjectTypeName().c_str());
+				CopyName(a.name, function->GetName().c_str());
+			}
+			a.count += weight;
+			// Set when a script reaches the end of its slice with instructions left.
+			if (task->resumeReason.get() == Reason::kNotResumingNoIncrement) {
+				a.cutOff += weight;
+			}
+		}
+		const auto held = Clock::now() - start;
+		vm->funcQueueLock.unlock();
+
+		out.total = total;
+		out.unnamed = unnamed;
+		out.lockedMs = std::chrono::duration<double, std::milli>(held).count();
+		out.scripts.reserve(used);
+		for (const auto& a : g_active) {
+			if (a.function) {
+				out.scripts.push_back({ a.script, a.name, a.count, a.cutOff });
+			}
+		}
+		return VMInspectResult::Ok;
+	}
+
 	VMInspectResult VMInspector::ReadWaitingCalls(WaitingCallSample& out, std::string& error)
 	{
-		if (REL::Module::IsNG()) {
-			error = "only known for 1.10.163";
-			return VMInspectResult::Unavailable;
-		}
-		auto* const game = RE::GameVM::GetSingleton();
-		auto* const vm = game ? static_cast<Internal::VirtualMachine*>(game->GetVM().get()) : nullptr;
+		VMInspectResult why{};
+		auto* const vm = KnownVM(why, error);
 		if (!vm) {
-			return VMInspectResult::Busy;
+			return why;
 		}
 		const std::unique_lock one(g_busy, std::try_to_lock);
 		if (!one) {

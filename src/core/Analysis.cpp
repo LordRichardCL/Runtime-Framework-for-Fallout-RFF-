@@ -14,6 +14,7 @@
 #include "rff/PapyrusMonitor.h"
 #include "rff/RunawayThrottle.h"
 #include "rff/Safety.h"
+#include "rff/ScriptProfile.h"
 #include "rff/StormDetector.h"
 
 namespace rff
@@ -200,6 +201,66 @@ namespace rff
 				}
 				b.emplace_back("busyObjects", json::Value(std::move(busy)));
 				root.emplace_back("backlog", json::Value(std::move(b)));
+			}
+		}
+
+		if (src.updateTimer) {
+			const auto st = src.updateTimer->Stats();
+			const auto times = [](const UpdateTimes& t) {
+				json::Object o;
+				o.emplace_back("frames", json::Num(static_cast<double>(t.frames)));
+				o.emplace_back("averageMs", json::Num(t.Average()));
+				o.emplace_back("within95Ms", json::Num(t.Within(0.95)));
+				o.emplace_back("maxMs", json::Num(t.maxMs));
+				return json::Value(std::move(o));
+			};
+			const auto registrations = [](const VMRegistrations& v) {
+				json::Object o;
+				o.emplace_back("timers", json::Num(v.timers));
+				o.emplace_back("distance", json::Num(v.distance));
+				o.emplace_back("lineOfSight", json::Num(v.lineOfSight));
+				o.emplace_back("stackMemoryBytes", json::Num(v.stackMemory));
+				return json::Value(std::move(o));
+			};
+			if (st.longUpdates + st.Of(UpdateKind::Normal).frames + st.Of(UpdateKind::BackedUp).frames + st.Of(UpdateKind::Raised).frames > 0) {
+				json::Object u;
+				u.emplace_back("normal", times(st.Of(UpdateKind::Normal)));
+				u.emplace_back("backedUp", times(st.Of(UpdateKind::BackedUp)));
+				u.emplace_back("budgetRaised", times(st.Of(UpdateKind::Raised)));
+				u.emplace_back("longUpdates", json::Num(static_cast<double>(st.longUpdates)));
+				u.emplace_back("longestMs", json::Num(st.longestMs));
+				u.emplace_back("registrations", registrations(st.now));
+				u.emplace_back("peakRegistrations", registrations(st.peak));
+				u.emplace_back("stackMemoryLimitBytes", st.now.stackMemoryLimit ? json::Num(st.now.stackMemoryLimit) : json::Value());
+				root.emplace_back("vmUpdate", json::Value(std::move(u)));
+			}
+		}
+
+		if (src.scriptTime) {
+			if (const auto st = src.scriptTime->Stats(); st.slices > 0) {
+				json::Object p;
+				p.emplace_back("looks", json::Num(static_cast<double>(st.looks)));
+				p.emplace_back("slices", json::Num(static_cast<double>(st.slices)));
+				p.emplace_back("cutOff", json::Num(static_cast<double>(st.cutOff)));
+				p.emplace_back("slicesBackedUp", json::Num(static_cast<double>(st.backedUp)));
+				p.emplace_back("unnamed", json::Num(static_cast<double>(st.unnamed)));
+				p.emplace_back("averagePerFrame", json::Num(st.Average()));
+				p.emplace_back("peak", json::Num(st.peak));
+				p.emplace_back("maxLockedMs", json::Num(st.maxLockedMs));
+				json::Array top;
+				for (const auto& e : src.scriptTime->Top(src.topScripts)) {
+					json::Object o;
+					o.emplace_back("script", json::Str(e.script));
+					o.emplace_back("function", json::Str(e.function));
+					o.emplace_back("slices", json::Num(static_cast<double>(e.slices)));
+					o.emplace_back("cutOff", json::Num(static_cast<double>(e.cutOff)));
+					o.emplace_back("slicesBackedUp", json::Num(static_cast<double>(e.backedUp)));
+					o.emplace_back("peak", json::Num(e.peak));
+					o.emplace_back("looks", json::Num(e.looks));
+					top.emplace_back(std::move(o));
+				}
+				p.emplace_back("top", json::Value(std::move(top)));
+				root.emplace_back("scriptTime", json::Value(std::move(p)));
 			}
 		}
 

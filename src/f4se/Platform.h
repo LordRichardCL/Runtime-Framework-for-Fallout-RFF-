@@ -61,6 +61,7 @@ namespace rff::f4se
 	{
 	public:
 		VMInspectResult ReadWaitingCalls(WaitingCallSample& out, std::string& error) override;
+		VMInspectResult ReadActiveScripts(ActiveScriptSample& out, std::string& error) override;
 	};
 
 	class WorldProvider final : public IWorldProvider

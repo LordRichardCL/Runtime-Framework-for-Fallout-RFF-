@@ -203,7 +203,7 @@ namespace rff::f4se::papyrus
 
 		std::vector<SelfTestCheck> HostChecks()
 		{
-			return {
+			std::vector<SelfTestCheck> checks{
 				{ "engine event sinks", [](std::string& d) {
 					 const auto [ok, total] = RegisteredSinkCount();
 					 d = std::format("{}/{} registered", ok, total);
@@ -235,6 +235,32 @@ namespace rff::f4se::papyrus
 					 return true;
 				 } },
 			};
+			if (REL::Module::IsNG()) {
+				return checks;
+			}
+			// Readings that depend on 1.10.163 layouts CommonLibF4 doesn't cover.
+			checks.push_back({ "quest stages", [](std::string& d) {
+				const auto r = CheckQuestStages();
+				d = std::format("highest done stage is the current one for {} of {} quests", r.matching, r.quests);
+				return r.quests == 0 || r.matching * 2 > r.quests;  // a few mods may differ
+			} });
+			const auto& st = GetRuntime().GetConfig().stabilization;
+			if (st.enableMonitor && st.scriptProfile) {
+				checks.push_back({ "script profile", [](std::string& d) {
+					const auto s = GetRuntime().ScriptTime().Stats();
+					d = std::format("{} looks, {} scripts with work to do, {} not named", s.looks, s.slices, s.unnamed);
+					return s.looks > 0;
+				} });
+				checks.push_back({ "VM update timing", [](std::string& d) {
+					const auto s = GetRuntime().UpdateTimer().Stats();
+					const auto& n = s.Of(UpdateKind::Normal);
+					const auto frames = n.frames + s.Of(UpdateKind::BackedUp).frames + s.Of(UpdateKind::Raised).frames;
+					d = std::format("{} frames, {:.2f} ms on average; {} script timers, stack memory {} of {} KB", frames, n.Average(), s.now.timers,
+						s.now.stackMemory / 1024, s.now.stackMemoryLimit / 1024);
+					return frames > 0;
+				} });
+			}
+			return checks;
 		}
 
 		Str RunSelfTestNative(std::monostate)

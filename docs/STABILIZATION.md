@@ -49,6 +49,29 @@ Backlog census: 14 look(s) at the waiting script calls while the VM was backed u
 - `bBacklogCensus = false` turns it off.
 - `python3 tools/stackdump.py Papyrus.0.log` gives a similar summary from the stack dumps in any log.
 
+### Script profile and VM timing (0.21.0)
+
+The census only looks while the VM is backed up, and at what waits. The script profile answers the everyday question: **which scripts use the time?** In normal play the game gives every script with work to do one slice of up to 100 instructions per frame. Up to 10 times a second, RFF reads the game's list of those scripts and counts them per function:
+
+```
+Papyrus VM: its update takes 0.31 ms per frame on average, 95% within 0.50 ms, longest 6.20 ms (41200 frames)
+Papyrus VM: while backed up, 2.10 ms per frame on average, 95% within 3.00 ms, longest 7.90 ms (310 frames)
+Papyrus VM: checked every frame before scripts run: 412 script timers (most 460), 38 distance (most 51) and 6 line-of-sight (most 9) registrations; stack memory 96 KB (most 310 KB, limit 512 KB)
+Script time: 9120 looks; 3.4 scripts had work to do per frame on average, most 214 (each gets one slice of up to 100 instructions per frame)
+   31.0%  SomeMod:Scanner.UpdateAll  (busy in 88% of looks, at most 2 at once; 97% cut off mid-work)
+   12.5%  OtherMod:Poll.OnTimer  (busy in 41% of looks, at most 3 at once; 0% cut off mid-work)
+  while the VM was backed up: SomeQuest.OnAnimationEvent 74%, SomeMod:Scanner.UpdateAll 6%
+```
+
+(The numbers above are an example.) How to read it:
+
+- **Share** is the function's part of all slices counted. It says who uses the VM most, not that something is wrong.
+- **Cut off mid-work** means the script reached the end of its 100 instructions with more to do. A high value marks heavy calculation. Such a script runs at the speed of the frame rate, and no Papyrus budget changes that. A low value means it does little each time, or mostly waits for the game.
+- **The update time** covers starting calls, resuming scripts and cleaning up, which is what `fUpdateBudgetMS` limits. If it's close to your budget while the VM is backed up, a higher budget can help. If it's well below, the VM is waiting for something else, such as a busy object. The scripts' own instructions run after it and aren't included.
+- **Registrations** are checked before any script runs, out of the same budget.
+
+Read-only, 1.10.163 only, and the game's list is never held for more than 0.1% of the time. Updates over 100 ms (loading screens) are counted separately. `bScriptProfile = false` turns it off. The game has its own script profiler, but that one writes every call to a text log.
+
 **Safety properties:**
 
 - It doesn't change script execution.
@@ -148,7 +171,7 @@ The numbers illustrate the format; they're not measured data.
 
 The first session's only real stack dump came at save load: suspended stacks went from about 70 to 1,309. That's a burst, not a broken script. The VM was simply given more work than its per-frame time allows.
 
-The VM's per-frame time is a game setting: `[Papyrus] fUpdateBudgetMS` (plus `fExtraTaskletBudgetMS`), 1.2 ms by default. `sBacklogRelief = Enforce` raises both, to 4 ms by default, while the monitor sees the VM as Elevated or Critical, and restores the original values when it's back to Normal.
+The VM's per-frame time is a game setting: `[Papyrus] fUpdateBudgetMS`, 1.2 ms by default. (`fExtraTaskletBudgetMS` belongs to it, but the game only uses that one in menus and while paused.) `sBacklogRelief = Enforce` raises both, to 4 ms by default, while the monitor sees the VM as Elevated or Critical, and restores the original values when it's back to Normal.
 
 | Property | How |
 |---|---|
@@ -241,7 +264,7 @@ A save load, about 12 minutes; the log was complete this time (the 10 s flush wo
 - **Relief ran correctly:** one backlog episode (peak 288 suspended stacks, 2.2 s), budget raised and restored on time.
 - **But the setting it changed is not the budget the VM reports using.** At startup the VM logs `Update budget: 2.400000ms (Extra tasklet budget: 2.400000ms ...)`. At runtime, the setting RFF found reads `fUpdateBudgetMS=0.90`, `fExtraTaskletBudgetMS=2.40`. If the VM read `fUpdateBudgetMS` every frame, it would be running at 0.9 ms, not the 2.4 ms it reported. So the VM most likely takes its own copy at startup, and changing the setting afterwards probably does nothing (why it reads 0.90 is unknown; possibly another mod or plugin).
 - The one episode was too small to compare with the baseline's (288 versus 1,400–1,800 peak), so the drain-rate test doesn't settle it either way. Drain rate also grows with backlog size, so only episodes of similar size are comparable.
-- **Correction (0.15.1): the conclusion above and the verdict below were wrong.** According to the decompiled 1.10.163 code, the engine reads `fUpdateBudgetMS` every frame, and it's the same setting RFF writes ([ENGINE_NOTES.md](ENGINE_NOTES.md)). The 0.90 may come from High FPS Physics Fix, which is installed here and has an option to scale the Papyrus budget with frame rate; that isn't checked against its config. If it is the cause, it can also overwrite RFF's raised value. Relief needs a new test.
+- **Correction (0.15.1): the conclusion above and the verdict below were wrong.** According to the decompiled 1.10.163 code, the engine reads `fUpdateBudgetMS` every frame, and it's the same setting RFF writes ([ENGINE_NOTES.md](ENGINE_NOTES.md)). The game itself never writes the setting, so another mod set the 0.90. It may be High FPS Physics Fix, which is installed here and has an option to scale the Papyrus budget with frame rate; that isn't checked against its config. If it is the cause, it can also overwrite RFF's raised value. Relief needs a new test.
 - **Verdict at the time: backlog relief is not a reliable lever as implemented.** Keep `sBacklogRelief = Off` (or `DryRun` for the episode measurements), and set the budget you want in the game INI, which the VM does read at startup. Raising the VM's real budget at runtime would need the value the engine passes to `IVirtualMachine::Update` each frame, which isn't exposed by CommonLibF4; that would mean a hook, so it's out of scope for the hook-free phase 2.
 - `sIgnoreErrorScripts` worked for both SS2 scripts (error rate 0/s, +30/s from ignored scripts). OnHit verdict again "little to gain" (4.4 repeats/s, none while under load).
 

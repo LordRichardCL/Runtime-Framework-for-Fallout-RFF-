@@ -53,8 +53,8 @@ Each action is `{ "action": "Name", ...params }`. A string param that starts wit
 |---|---|
 | `AddItem` | `form`, `count`=1, `ref`? |
 | `RemoveItem` | `form`, `count`=1, `ref`? |
-| `ModActorValue` / `SetActorValue` | `av` (ActorValue form), `value`, `ref`? |
-| `SetGlobal` | `form`, `value` |
+| `ModActorValue` / `SetActorValue` | `av` (ActorValue form), `value`, `ref`? `ModActorValue` works like the Papyrus function: the change is permanent and saved |
+| `SetGlobal` | `form`, `value`. Refused for a global marked constant, as in Papyrus |
 | `Notify` | `text` |
 | `SetData` / `AddData` | `namespace`, `map`, `key`, `value` / `amount`=1 |
 | `AddToSet` | `namespace`, `set`, `value`=subject |

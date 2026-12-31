@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(RuntimeFramework VERSION 0.20.0 LANGUAGES CXX)
+project(RuntimeFramework VERSION 0.21.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,7 @@ add_library(rff_core STATIC
 	src/core/BacklogCensus.cpp
 	src/core/BacklogRelief.cpp
 	src/core/RunawayThrottle.cpp
+	src/core/ScriptProfile.cpp
 	src/core/CoalescingGate.cpp
 )
 target_include_directories(rff_core PUBLIC include)
@@ -73,6 +74,7 @@ if(RFF_BUILD_TESTS)
 		tests/TestAnimationGate.cpp
 		tests/TestCensus.cpp
 		tests/TestThrottle.cpp
+		tests/TestScriptProfile.cpp
 		tests/TestAnalysis.cpp
 	)
 	target_link_libraries(rff_tests PRIVATE rff_core)

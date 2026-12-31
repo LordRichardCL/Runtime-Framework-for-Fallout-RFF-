@@ -34,7 +34,7 @@ namespace rff
 	{
 		CoalesceMode mode{ CoalesceMode::Off };
 		float updateBudgetMs{ 4.0f };   // fUpdateBudgetMS while boosted (game default 1.2)
-		float taskletBudgetMs{ 4.0f };  // fExtraTaskletBudgetMS while boosted (game default 1.2)
+		float taskletBudgetMs{ 4.0f };  // fExtraTaskletBudgetMS while boosted (game default 1.2); only used in menus and while paused
 		Duration maxBoost{ std::chrono::seconds(60) };
 		// sBacklogRelief = Alternate: a built-in A/B. Mode is Enforce, but some backlogs are
 		// left alone (whichever kind has fewer measurements goes next), to compare them.

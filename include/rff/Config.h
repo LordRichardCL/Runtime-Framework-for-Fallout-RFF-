@@ -106,6 +106,7 @@ namespace rff
 			std::uint32_t criticalSuspended{ 700 };   // ... -> Critical
 			bool useGameLimits{ true };               // also Elevated while over the game's own 200 running / 100 suspended
 			bool backlogCensus{ true };               // while backed up: count waiting calls per script (read-only)
+			bool scriptProfile{ true };               // which scripts use the VM's time, and how long its update takes (read-only)
 			std::uint32_t errorFloodPerSecond{ 100 }; // Papyrus errors/s that mean a script is stuck in an error loop
 			bool feedBackpressure{ true };            // RFF throttles its own deliveries on real VM load
 			std::uint32_t reportIntervalSeconds{ 300 };// log a summary when something happened (0 = never)
